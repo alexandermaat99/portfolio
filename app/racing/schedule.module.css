@@ -22,3 +22,27 @@
 .link { background: none; border: 0; color: var(--muted); cursor: pointer; font-family: var(--mono); font-size: 0.66rem;
   letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 6px; }
 .link:hover:not(:disabled) { color: var(--accent); }
+
+/* calendar view */
+.toolbar { display: flex; justify-content: flex-end; margin: -4px 0 12px; }
+.weekNav { display: inline-flex; gap: 4px; }
+.gridWrap { overflow-x: auto; }
+.grid { display: grid; gap: 4px; min-width: 520px; }
+.rowContents { display: contents; }
+.dayHead { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; padding: 4px 0 6px; }
+.closedHead { color: var(--muted); opacity: 0.5; }
+.today { color: var(--accent); }
+.hourLabel { font-size: 0.7rem; color: var(--muted); text-align: right; padding-right: 6px; align-self: center; }
+.closed { height: 44px; border-radius: 4px;
+  background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255,255,255,0.03) 6px 12px); }
+.cell { height: 44px; border-radius: 4px; font: inherit; cursor: pointer; padding: 0 6px; display: flex; align-items: center;
+  justify-content: center; min-width: 0; border: 1px solid transparent; }
+.cellFree { background: rgba(34, 192, 110, 0.07); border: 1px dashed rgba(34, 192, 110, 0.45); }
+.cellFree:hover { background: rgba(34, 192, 110, 0.16); }
+.cellOpen { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pb); }
+.cellPast { background: transparent; border: 1px dashed var(--hair); cursor: default; }
+.cellTaken { background: color-mix(in srgb, var(--c) 26%, transparent); border-left: 3px solid var(--c); justify-content: flex-start; }
+.cellName { font-size: 0.8rem; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cellMine { box-shadow: 0 0 0 1px var(--accent) inset; }
+.cellSel { outline: 2px solid var(--ink); outline-offset: 1px; }
+.panel { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
