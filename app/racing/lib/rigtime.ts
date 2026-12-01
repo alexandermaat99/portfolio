@@ -39,3 +39,18 @@ export function unixToRigInput(t: number): string {
   }).formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
+
+/** A moment on the rig's clock: date ("YYYY-MM-DD"), hour 0-23 and weekday (0 = Monday). */
+export function rigParts(t: number): { date: string; hour: number; weekday: number } {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: RIG_TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", weekday: "short",
+  }).formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value]));
+  const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(p.weekday);
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), weekday: wd };
+}
+
+/** "YYYY-MM-DD" plus n days. */
+export function addDays(date: string, n: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}

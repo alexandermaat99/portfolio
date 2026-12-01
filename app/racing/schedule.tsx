@@ -14,7 +14,7 @@ interface Sched { windows: Win[]; bookings: Booking[] }
 
 const MINE = "racingBookings"; // localStorage: booking id -> cancel token
 const SLOT = 3600;
-import { rigDay as day, rigTime as time, rigTzLabel } from "./lib/rigtime";
+import { addDays, rigDay as day, rigParts, rigTime as time, rigToUnix, rigTzLabel } from "./lib/rigtime";
 
 function readMine(): Record<string, string> {
   try { return JSON.parse(localStorage.getItem(MINE) || "{}"); } catch { return {}; }
@@ -35,9 +35,13 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
   const [other, setOther] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<"calendar" | "list">("calendar");
+  const [weekOffset, setWeekOffset] = useState(0);
 
   useEffect(() => {
     setMine(readMine());
+    // The grid needs room: phones start on the list (either can be picked).
+    if (!window.matchMedia("(min-width: 760px)").matches) setView("list");
     setWho(localStorage.getItem("racingMe") || "");
     let alive = true;
     const load = () => fetch("/api/racing/schedule", { cache: "no-store" }).then((r) => r.json()).then((j) => alive && setSched(j)).catch(() => {});
@@ -78,6 +82,19 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
     finally { setBusy(false); }
   };
 
+  const bookForm = (start: number) => (
+    <span className={c.form}>
+      <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Who's driving">
+        <option value="">Who are you?</option>
+        {active.map((d) => <option key={d.id} value={String(d.id)}>{nick(d)}</option>)}
+        <option value="other">Someone else…</option>
+      </select>
+      {who === "other" && <input value={other} onChange={(e) => setOther(e.target.value)} placeholder="Your name" maxLength={24} />}
+      <button className={c.book} disabled={busy || !who || (who === "other" && !other.trim())} onClick={() => doBook(start)}>Book</button>
+      <button className={c.link} onClick={() => setPicking(null)}>Back</button>
+    </span>
+  );
+
   if (!sched) return <div className={`${s.card} ${s.empty}`}>Loading the schedule…</div>;
   const now = Date.now() / 1000;
   // Windows -> hourly slots, grouped by day.
@@ -97,8 +114,18 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
       <p className={`${s.small} ${s.muted} ${c.intro}`}>
         Book an hour on the sim for practice. Tap a free slot and pick who you are. One driver per slot. You can cancel your own bookings from this device. Times are the rig&apos;s local time ({rigTzLabel()}).
       </p>
+      <div className={c.toolbar}>
+        <span className={s.seg}>
+          <button className={view === "calendar" ? s.segOn : ""} onClick={() => setView("calendar")}>Calendar</button>
+          <button className={view === "list" ? s.segOn : ""} onClick={() => setView("list")}>List</button>
+        </span>
+      </div>
       {err && <div className={`${s.card} ${c.err}`}>{err}</div>}
-      {!days.size ? (
+      {days.size > 0 && view === "calendar" ? (
+        <WeekGrid sched={sched} now={now} weekOffset={weekOffset} setWeekOffset={setWeekOffset} mine={mine}
+          picking={picking} setPicking={(t) => { setPicking(t); setErr(null); }} bookForm={bookForm}
+          onCancel={doCancel} busy={busy} colorOf={driverColor} />
+      ) : !days.size ? (
         <div className={`${s.card} ${s.empty}`}>No practice times open right now. Check back soon.</div>
       ) : (
         [...days.entries()].map(([label, slots]) => (
@@ -117,16 +144,7 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
                         {isMine && <button className={c.link} disabled={busy} onClick={() => doCancel(booking.id)}>Cancel</button>}
                       </span>
                     ) : picking === start ? (
-                      <span className={c.form}>
-                        <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Who's driving">
-                          <option value="">Who are you?</option>
-                          {active.map((d) => <option key={d.id} value={String(d.id)}>{nick(d)}</option>)}
-                          <option value="other">Someone else…</option>
-                        </select>
-                        {who === "other" && <input value={other} onChange={(e) => setOther(e.target.value)} placeholder="Your name" maxLength={24} />}
-                        <button className={c.book} disabled={busy || !who || (who === "other" && !other.trim())} onClick={() => doBook(start)}>Book</button>
-                        <button className={c.link} onClick={() => setPicking(null)}>Back</button>
-                      </span>
+                      bookForm(start)
                     ) : (
                       <button className={c.open} onClick={() => { setPicking(start); setErr(null); }}>Open · book it</button>
                     )}
@@ -138,5 +156,103 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
         ))
       )}
     </>
+  );
+}
+
+// -- the week grid --------------------------------------------------------------------------
+
+function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPicking, bookForm, onCancel, busy, colorOf }: {
+  sched: Sched; now: number; weekOffset: number; setWeekOffset: (n: number) => void; mine: Record<string, string>;
+  picking: number | null; setPicking: (t: number | null) => void; bookForm: (start: number) => React.ReactNode;
+  onCancel: (id: string) => void; busy: boolean; colorOf: (b: Booking) => string | undefined;
+}) {
+  // Every open hour (on the rig's clock), keyed "YYYY-MM-DD|hour". Late windows past midnight
+  // stay under the evening they start in.
+  const cells = new Map<string, number>();
+  const openDates = new Set<string>();
+  for (const w of sched.windows) {
+    const base = rigParts(w.start).date;
+    for (let t = w.start; t + SLOT <= w.end; t += SLOT) {
+      const p = rigParts(t);
+      const hour = p.date === base ? p.hour : p.hour + 24;
+      cells.set(`${base}|${hour}`, t);
+      openDates.add(base);
+    }
+  }
+  const mondayOf = (date: string) => addDays(date, -rigParts(rigToUnix(date, "12:00")).weekday);
+  const weeks = [...new Set([...openDates].map(mondayOf))].sort();
+  const thisWeek = mondayOf(rigParts(now).date);
+  const firstIdx = Math.max(0, weeks.findIndex((w) => w >= thisWeek));
+  const idx = Math.min(weeks.length - 1, Math.max(0, firstIdx + weekOffset));
+  const monday = weeks[idx];
+  const dates = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const hours = [...cells.keys()].filter((k) => dates.includes(k.split("|")[0])).map((k) => Number(k.split("|")[1]));
+  const lo = Math.min(...hours), hi = Math.max(...hours);
+  const rows = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+  const byStart = new Map(sched.bookings.map((b) => [b.start, b]));
+  const label = (d: string) => {
+    const at = new Date(rigToUnix(d, "12:00") * 1000);
+    const wd = at.toLocaleDateString("en-US", { timeZone: "America/Denver", weekday: "short" });
+    return `${wd} ${Number(d.slice(8))}`;
+  };
+  const hourLabel = (h: number) => { const x = h % 24; return `${x % 12 || 12}${x < 12 ? "am" : "pm"}`; };
+  const month = new Date(rigToUnix(monday, "12:00") * 1000).toLocaleDateString("en-US", { timeZone: "America/Denver", month: "short", day: "numeric" });
+  const today = rigParts(now).date;
+  const pickedBooking = picking != null ? byStart.get(picking) : undefined;
+
+  return (
+    <section className={s.card}>
+      <h2 className={s.cardTitle}>
+        <span>Week of {month}</span>
+        <span className={c.weekNav}>
+          <button className={c.link} disabled={idx <= 0} onClick={() => setWeekOffset(idx - 1 - firstIdx)}>‹ Prev</button>
+          <button className={c.link} disabled={idx >= weeks.length - 1} onClick={() => setWeekOffset(idx + 1 - firstIdx)}>Next ›</button>
+        </span>
+      </h2>
+      <div className={c.gridWrap}>
+        <div className={c.grid} style={{ gridTemplateColumns: `3.2em repeat(7, minmax(0, 1fr))` }}>
+          <div />
+          {dates.map((d) => <div key={d} className={`${c.dayHead} ${d === today ? c.today : ""} ${openDates.has(d) ? "" : c.closedHead}`}>{label(d)}</div>)}
+          {rows.map((h) => (
+            <div key={h} className={c.rowContents}>
+              <div className={`${c.hourLabel} ${s.num}`}>{hourLabel(h)}</div>
+              {dates.map((d) => {
+                const t = cells.get(`${d}|${h}`);
+                if (t == null) return <div key={d} className={c.closed} />;
+                const b = byStart.get(t);
+                const past = t + SLOT <= now;
+                const isMine = !!(b && mine[b.id]);
+                const sel = picking === t;
+                if (b) return (
+                  <button key={d} className={`${c.cell} ${c.cellTaken} ${isMine ? c.cellMine : ""} ${sel ? c.cellSel : ""}`}
+                    style={{ "--c": colorOf(b) ?? "var(--muted)" } as CSSProperties}
+                    onClick={() => setPicking(sel ? null : t)} title={`${b.name}, ${time(t)}`}>
+                    <span className={c.cellName}>{b.name}</span>
+                  </button>
+                );
+                return (
+                  <button key={d} className={`${c.cell} ${past ? c.cellPast : c.cellFree} ${sel ? c.cellSel : ""}`} disabled={past}
+                    onClick={() => setPicking(sel ? null : t)} title={past ? "Passed" : `Book ${time(t)}`}>
+                    {!past && <span className={c.cellOpen}>open</span>}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+      {picking != null && (
+        <div className={c.panel}>
+          <b>{day(picking)}, {time(picking)}–{time(picking + SLOT)}</b>
+          {pickedBooking ? (
+            <span className={c.form}>
+              <span>Booked by <b>{pickedBooking.name}</b></span>
+              {mine[pickedBooking.id] && <button className={c.link} disabled={busy} onClick={() => onCancel(pickedBooking.id)}>Cancel my booking</button>}
+              <button className={c.link} onClick={() => setPicking(null)}>Close</button>
+            </span>
+          ) : bookForm(picking)}
+        </div>
+      )}
+    </section>
   );
 }
