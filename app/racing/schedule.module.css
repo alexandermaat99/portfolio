@@ -46,3 +46,4 @@
 .cellMine { box-shadow: 0 0 0 1px var(--accent) inset; }
 .cellSel { outline: 2px solid var(--ink); outline-offset: 1px; }
 .panel { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.cellMore { margin-left: 6px; font-family: var(--mono); font-size: 0.66rem; color: var(--ink); background: rgba(255,255,255,0.12); border-radius: 3px; padding: 1px 4px; flex: none; }

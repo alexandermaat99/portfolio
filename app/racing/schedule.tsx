@@ -98,13 +98,13 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
   if (!sched) return <div className={`${s.card} ${s.empty}`}>Loading the schedule…</div>;
   const now = Date.now() / 1000;
   // Windows -> hourly slots, grouped by day.
-  const days = new Map<string, { start: number; booking?: Booking }[]>();
+  const days = new Map<string, { start: number; bookings: Booking[] }[]>();
   for (const w of sched.windows) {
     for (let t = w.start; t + SLOT <= w.end; t += SLOT) {
       if (t + SLOT <= now) continue;
       const k = day(w.start); // a late window stays under the day it starts, even past midnight
       if (!days.has(k)) days.set(k, []);
-      days.get(k)!.push({ start: t, booking: sched.bookings.find((b) => b.start === t) });
+      days.get(k)!.push({ start: t, bookings: sched.bookings.filter((b) => b.start === t) });
     }
   }
   const driverColor = (b: Booking) => drivers.find((d) => d.id === b.driver_id)?.color;
@@ -112,7 +112,7 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
   return (
     <>
       <p className={`${s.small} ${s.muted} ${c.intro}`}>
-        Book an hour on the sim for practice. Tap a free slot and pick who you are. One driver per slot. You can cancel your own bookings from this device. Times are the rig&apos;s local time ({rigTzLabel()}).
+        Book an hour on the sim for practice. Tap a free slot and pick who you are. Several people can book the same hour (you take turns), and you can see who else is coming. You can cancel your own bookings from this device. Times are the rig&apos;s local time ({rigTzLabel()}).
       </p>
       <div className={c.toolbar}>
         <span className={s.seg}>
@@ -130,23 +130,23 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
       ) : (
         [...days.entries()].map(([label, slots]) => (
           <section key={label} className={s.card}>
-            <h2 className={s.cardTitle}><span>{label}</span><span className={s.small}>{slots.filter((x) => !x.booking).length} open</span></h2>
+            <h2 className={s.cardTitle}><span>{label}</span><span className={s.small}>{slots.reduce((n, x) => n + x.bookings.length, 0)} booked</span></h2>
             <ul className={c.slots}>
-              {slots.map(({ start, booking }) => {
-                const isMine = booking && mine[booking.id];
+              {slots.map(({ start, bookings }) => {
+                const isMine = bookings.some((b) => mine[b.id]);
                 return (
-                  <li key={start} className={`${c.slot} ${booking ? c.taken : c.free} ${isMine ? c.mine : ""}`}
-                    style={{ "--c": booking ? driverColor(booking) ?? "var(--muted)" : undefined } as CSSProperties}>
+                  <li key={start} className={`${c.slot} ${bookings.length ? c.taken : c.free} ${isMine ? c.mine : ""}`}>
                     <span className={`${c.time} ${s.num}`}>{time(start)}–{time(start + SLOT)}</span>
-                    {booking ? (
-                      <span className={c.who}>
-                        <i className={c.dot} /> {booking.name}
-                        {isMine && <button className={c.link} disabled={busy} onClick={() => doCancel(booking.id)}>Cancel</button>}
+                    {bookings.map((b) => (
+                      <span key={b.id} className={c.who} style={{ "--c": driverColor(b) ?? "var(--muted)" } as CSSProperties}>
+                        <i className={c.dot} /> {b.name}
+                        {mine[b.id] && <button className={c.link} disabled={busy} onClick={() => doCancel(b.id)}>Cancel</button>}
                       </span>
-                    ) : picking === start ? (
+                    ))}
+                    {picking === start ? (
                       bookForm(start)
                     ) : (
-                      <button className={c.open} onClick={() => { setPicking(start); setErr(null); }}>Open · book it</button>
+                      <button className={c.open} onClick={() => { setPicking(start); setErr(null); }}>{bookings.length ? "+ join" : "Open · book it"}</button>
                     )}
                   </li>
                 );
@@ -189,7 +189,8 @@ function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPic
   const hours = [...cells.keys()].filter((k) => dates.includes(k.split("|")[0])).map((k) => Number(k.split("|")[1]));
   const lo = Math.min(...hours), hi = Math.max(...hours);
   const rows = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
-  const byStart = new Map(sched.bookings.map((b) => [b.start, b]));
+  const byStart = new Map<number, Booking[]>();
+  for (const b of sched.bookings) byStart.set(b.start, [...(byStart.get(b.start) ?? []), b]);
   const label = (d: string) => {
     const at = new Date(rigToUnix(d, "12:00") * 1000);
     const wd = at.toLocaleDateString("en-US", { timeZone: "America/Denver", weekday: "short" });
@@ -198,7 +199,8 @@ function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPic
   const hourLabel = (h: number) => { const x = h % 24; return `${x % 12 || 12}${x < 12 ? "am" : "pm"}`; };
   const month = new Date(rigToUnix(monday, "12:00") * 1000).toLocaleDateString("en-US", { timeZone: "America/Denver", month: "short", day: "numeric" });
   const today = rigParts(now).date;
-  const pickedBooking = picking != null ? byStart.get(picking) : undefined;
+  const past = (t: number) => t + SLOT <= now;
+  const picked = picking != null ? byStart.get(picking) ?? [] : [];
 
   return (
     <section className={s.card}>
@@ -219,15 +221,16 @@ function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPic
               {dates.map((d) => {
                 const t = cells.get(`${d}|${h}`);
                 if (t == null) return <div key={d} className={c.closed} />;
-                const b = byStart.get(t);
+                const bs = byStart.get(t) ?? [];
                 const past = t + SLOT <= now;
-                const isMine = !!(b && mine[b.id]);
+                const isMine = bs.some((b) => mine[b.id]);
                 const sel = picking === t;
-                if (b) return (
+                if (bs.length) return (
                   <button key={d} className={`${c.cell} ${c.cellTaken} ${isMine ? c.cellMine : ""} ${sel ? c.cellSel : ""}`}
-                    style={{ "--c": colorOf(b) ?? "var(--muted)" } as CSSProperties}
-                    onClick={() => setPicking(sel ? null : t)} title={`${b.name}, ${time(t)}`}>
-                    <span className={c.cellName}>{b.name}</span>
+                    style={{ "--c": colorOf(bs[0]) ?? "var(--muted)" } as CSSProperties}
+                    onClick={() => setPicking(sel ? null : t)} title={`${bs.map((b) => b.name).join(", ")} · ${time(t)}`}>
+                    <span className={c.cellName}>{bs[0].name}</span>
+                    {bs.length > 1 && <span className={c.cellMore}>+{bs.length - 1}</span>}
                   </button>
                 );
                 return (
@@ -244,13 +247,16 @@ function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPic
       {picking != null && (
         <div className={c.panel}>
           <b>{day(picking)}, {time(picking)}–{time(picking + SLOT)}</b>
-          {pickedBooking ? (
+          {picked.length > 0 && (
             <span className={c.form}>
-              <span>Booked by <b>{pickedBooking.name}</b></span>
-              {mine[pickedBooking.id] && <button className={c.link} disabled={busy} onClick={() => onCancel(pickedBooking.id)}>Cancel my booking</button>}
-              <button className={c.link} onClick={() => setPicking(null)}>Close</button>
+              <span>Coming: {picked.map((b, i) => (
+                <span key={b.id}>{i ? ", " : ""}<b>{b.name}</b>
+                  {mine[b.id] && <button className={c.link} disabled={busy} onClick={() => onCancel(b.id)}>cancel mine</button>}
+                </span>
+              ))}</span>
             </span>
-          ) : bookForm(picking)}
+          )}
+          {!past(picking) && bookForm(picking)}
         </div>
       )}
     </section>
