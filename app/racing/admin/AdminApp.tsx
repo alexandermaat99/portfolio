@@ -12,7 +12,7 @@ import ScheduleAdmin from "./ScheduleAdmin";
 import { rigToUnix, unixToRigInput } from "../lib/rigtime";
 
 const GT3_CARS = ["Mercedes-AMG GT3 2020", "Porsche 911 GT3 R (992)", "Ferrari 296 GT3",
-  "Audi R8 LMS EVO II GT3", "Ford Mustang GT3", "McLaren 720S GT3 EVO"];
+  "Audi R8 LMS EVO II GT3", "Ford Mustang GT3", "McLaren 720S GT3 EVO", "BMW M4 GT3 EVO", "Aston Martin Vantage GT3 EVO"];
 
 const ago = (ts: number | null) => {
   if (!ts) return "never";

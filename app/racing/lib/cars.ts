@@ -38,6 +38,14 @@ export const GT3_LINEUP: CarSpec[] = [
   { name: "McLaren 720S GT3 EVO", photo: "/racing/cars/mclaren-720s.jpg", engine: "4.0L twin-turbo V8", layout: "Mid-engine", drivetrain: "RWD", vibe: "Carbon-tub supercar with a turbo kick. Fast, if you can tame it.",
     specs: { bhp: 520, torqueNm: 667, kgWithDriver: 1494, wheelbaseMm: 2696, rpm: 8000 },
     ratings: { braking: 8, cornering: 8, control: 5 } },
+  { name: "BMW M4 GT3 EVO", photo: "/racing/cars/bmw-m4.jpg", engine: "3.0L turbo inline-6", layout: "Front-engine", drivetrain: "RWD",
+    vibe: "Long, planted and friendly. The one to learn in, and still quick once you push.",
+    specs: { bhp: 500, torqueNm: 644, kgWithDriver: 1411, wheelbaseMm: 2916, rpm: 7000 },
+    ratings: { braking: 8, cornering: 7, control: 9 } },
+  { name: "Aston Martin Vantage GT3 EVO", photo: "/racing/cars/aston-vantage.jpg", engine: "4.0L twin-turbo V8", layout: "Front-engine", drivetrain: "RWD",
+    vibe: "Turbo V8 with a long wheelbase: stable at speed, loves fast sweepers.",
+    specs: { bhp: 535, torqueNm: 640, kgWithDriver: 1491, wheelbaseMm: 2769, rpm: 7000 },
+    ratings: { braking: 7, cornering: 8, control: 8 } },
 ];
 
 /** Top speed and acceleration worked out from the manual specs (fixed formula, not opinion):
