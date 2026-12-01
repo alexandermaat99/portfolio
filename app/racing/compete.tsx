@@ -52,7 +52,7 @@ function nextDeadline(c: Competition, now: number): [number, string] | null {
   return next ? [next[0] as number, next[1]] : null;
 }
 
-export function CompeteView({ comps, drivers, now }: { comps: Competition[]; drivers: Driver[]; now: number }) {
+export function CompeteView({ comps, drivers, now, onSchedule }: { comps: Competition[]; drivers: Driver[]; now: number; onSchedule?: () => void }) {
   if (!comps.length)
     return (
       <>
@@ -71,6 +71,7 @@ export function CompeteView({ comps, drivers, now }: { comps: Competition[]; dri
         <div key={c.id} className={s.compLayout}>
           <CompCard c={c} drivers={drivers} now={now} />
           <div className={s.sideCol}>
+            <EnterCard c={c} onSchedule={onSchedule} />
             <PrizeCard c={c} />
             <aside className={`${s.card} ${s.rulesSide}`}>
               <h2 className={s.cardTitle}><span>Rules</span></h2>
@@ -356,6 +357,29 @@ function PrizeCard({ c }: { c: Competition }) {
         <span><b>{money(c.pool_cents)}</b>paid so far ({c.paid_count ?? 0})</span>
       </div>
       {trophy && <p className={`${s.small} ${s.muted}`} style={{ margin: "8px 0 0" }}>Plus the trophy.</p>}
+    </section>
+  );
+}
+
+// How to get in: the organiser's Venmo (entry fees go straight to them).
+const VENMO = "alexander-maat";
+
+function EnterCard({ c, onSchedule }: { c: Competition; onSchedule?: () => void }) {
+  const fee = money(c.fee_cents ?? 0);
+  return (
+    <section className={`${s.card} ${s.enter}`}>
+      <h2 className={s.cardTitle}><span>How to enter</span></h2>
+      <ol className={s.enterSteps}>
+        <li>Ask Alex to add you (he&apos;ll put you on the list).</li>
+        <li>
+          Venmo <b>{fee}</b> to{" "}
+          <a href={`https://venmo.com/u/${VENMO}`} target="_blank" rel="noopener noreferrer"><b>@{VENMO}</b></a>.
+        </li>
+        <li>
+          Book your practice hours on the{" "}
+          <button type="button" className={s.linkLike} onClick={onSchedule}><b>Schedule</b></button> tab.
+        </li>
+      </ol>
     </section>
   );
 }
