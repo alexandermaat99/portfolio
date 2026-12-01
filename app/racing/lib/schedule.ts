@@ -1,10 +1,9 @@
 // app/racing/lib/schedule.ts: booking practice time on the sim (one rig, one driver at a time).
 // The organiser opens windows on the admin page ("Tue 6-10pm"); anyone with the link books a free
-// 1-hour slot inside a window under their name. A slot is claimed atomically, so two people can't
-// get the same hour. Lives entirely on the website (Upstash); the sim PC isn't involved.
+// 1-hour slot inside a window under their name. Several people can share an hour; they see each other. Lives entirely on the website (Upstash); the sim PC isn't involved.
 
 import { randomBytes, randomUUID, timingSafeEqual } from "crypto";
-import { hashAll, hashDel, hashSet, hashSetNew } from "./store";
+import { hashAll, hashDel, hashSet } from "./store";
 
 export const SLOT = 3600; // seconds
 const WINDOWS = "racing:sched:windows"; // id -> Window
@@ -59,9 +58,11 @@ export async function book(start: number, name: string, driverId: number | null)
   const windows = parseAll<Window>(await hashAll(WINDOWS));
   if (!windows.some((w) => start >= w.start && start + SLOT <= w.end && (start - w.start) % SLOT === 0))
     throw new Error("That time isn't open");
+  // Several people can book the same hour (they take turns); just not the same person twice.
+  const sameHour = parseAll<Booking>(await hashAll(BOOKINGS)).filter((x) => x.start === start);
+  if (sameHour.some((x) => x.name.toLowerCase() === name.toLowerCase())) throw new Error(`${name} is already down for that hour`);
   const token = randomBytes(16).toString("hex");
   const b: Booking = { id: randomUUID(), start, end: start + SLOT, name, driver_id: driverId, created_at: now, token };
-  if (!(await hashSetNew(SLOTS, String(start), b.id))) throw new Error("That slot's already taken");
   await hashSet(BOOKINGS, b.id, JSON.stringify(b));
   const { token: _t, ...pub } = b;
   void _t;
