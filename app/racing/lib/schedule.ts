@@ -69,13 +69,23 @@ export async function book(start: number, name: string, driverId: number | null)
 }
 
 /** Cancel with the token the booker got back (kept in their browser), or as the admin. */
-export async function cancel(id: string, token: string | null, admin: boolean): Promise<void> {
+/** Cancel; returns the cancelled booking (or null if there wasn't one). */
+export async function cancel(id: string, token: string | null, admin: boolean): Promise<PublicBooking | null> {
   const b = parseAll<Booking>(await hashAll(BOOKINGS)).find((x) => x.id === id);
-  if (!b) return;
+  if (!b) return null;
   if (!admin) {
     const ok = !!token && !!b.token && token.length === b.token.length && timingSafeEqual(Buffer.from(token), Buffer.from(b.token));
     if (!ok) throw new Error("Only the person who booked it (or the organiser) can cancel");
   }
   await hashDel(BOOKINGS, id);
   await hashDel(SLOTS, String(b.start));
+  const { token: _t, ...pub } = b;
+  void _t;
+  return pub;
+}
+
+/** Every booking from the last 60 days on (for the organiser's calendar feed). */
+export async function allBookings(now = Date.now() / 1000): Promise<PublicBooking[]> {
+  return parseAll<Booking>(await hashAll(BOOKINGS)).filter((b) => b.end > now - 60 * 86400).sort((a, z) => a.start - z.start)
+    .map(({ token: _t, ...rest }) => { void _t; return rest; });
 }
