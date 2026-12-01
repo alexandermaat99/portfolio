@@ -10,7 +10,6 @@ export const SLOT = 3600; // seconds
 const WINDOWS = "racing:sched:windows"; // id -> Window
 const BOOKINGS = "racing:sched:bookings"; // id -> Booking (with its cancel token)
 const SLOTS = "racing:sched:slots"; // slot start (unix s) -> booking id
-const MAX_UPCOMING_PER_NAME = 3;
 
 export interface Window { id: string; start: number; end: number }
 export interface Booking { id: string; start: number; end: number; name: string; driver_id: number | null; created_at: number; token?: string }
@@ -60,8 +59,6 @@ export async function book(start: number, name: string, driverId: number | null)
   const windows = parseAll<Window>(await hashAll(WINDOWS));
   if (!windows.some((w) => start >= w.start && start + SLOT <= w.end && (start - w.start) % SLOT === 0))
     throw new Error("That time isn't open");
-  const mine = parseAll<Booking>(await hashAll(BOOKINGS)).filter((b) => b.end > now && b.name.toLowerCase() === name.toLowerCase());
-  if (mine.length >= MAX_UPCOMING_PER_NAME) throw new Error(`${name} already has ${MAX_UPCOMING_PER_NAME} upcoming slots`);
   const token = randomBytes(16).toString("hex");
   const b: Booking = { id: randomUUID(), start, end: start + SLOT, name, driver_id: driverId, created_at: now, token };
   if (!(await hashSetNew(SLOTS, String(start), b.id))) throw new Error("That slot's already taken");

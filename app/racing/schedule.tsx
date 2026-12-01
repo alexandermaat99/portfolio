@@ -95,8 +95,7 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
   return (
     <>
       <p className={`${s.small} ${s.muted} ${c.intro}`}>
-        Book an hour on the sim for practice. Tap a free slot and pick who you are. One driver per slot, up to 3 upcoming
-        slots each. You can cancel your own bookings from this device. Times are the rig&apos;s local time ({rigTzLabel()}).
+        Book an hour on the sim for practice. Tap a free slot and pick who you are. One driver per slot. You can cancel your own bookings from this device. Times are the rig&apos;s local time ({rigTzLabel()}).
       </p>
       {err && <div className={`${s.card} ${c.err}`}>{err}</div>}
       {!days.size ? (
