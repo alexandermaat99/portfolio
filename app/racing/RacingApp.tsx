@@ -626,14 +626,20 @@ function DriversView({ data }: { data: NonNullable<RacingSnapshot["data"]> }) {
     .map((p) => ({ ...p, driver: data.drivers.find((d) => d.id === p.id) }))
     .filter((p) => p.driver && p.stats.laps > 0)
     .sort((a, b) => b.stats.records - a.stats.records || b.stats.night_wins - a.stats.night_wins || b.stats.laps - a.stats.laps);
-  if (!profiles.length) return <div className={`${s.card} ${s.empty}`}>No drivers yet.</div>;
+  // Drivers with no laps yet (e.g. just added on the admin page for a competition).
+  const withLaps = new Set(profiles.map((p) => p.id));
+  const entrants = new Set((data.competitions ?? []).flatMap((c) => c.standings.map((r) => r.driver_id)));
+  const fresh = data.drivers
+    .filter((d) => !d.archived && !withLaps.has(d.id))
+    .sort((a, b) => Number(entrants.has(b.id)) - Number(entrants.has(a.id)) || (a.nickname || a.name).localeCompare(b.nickname || b.name));
+  if (!profiles.length && !fresh.length) return <div className={`${s.card} ${s.empty}`}>No drivers yet.</div>;
   const badgeClass = { record: s.badgeRecord, gold: s.badgeGold, good: s.badgeGood, bad: s.badgeBad, plain: "" };
   const pipClass = { record: s.pipRecord, gold: s.pipGold, good: s.pipGood, bad: s.pipBad, plain: "" };
   return (
     <section className={s.card}>
       <h2 className={s.cardTitle}>
         <span>Drivers</span>
-        <span className={s.muted}>{profiles.length}</span>
+        <span className={s.muted}>{profiles.length + fresh.length}</span>
       </h2>
       <ul className={s.driverList}>
         {profiles.map(({ driver, stats: st, badges, id, profile }) => {
@@ -717,6 +723,18 @@ function DriversView({ data }: { data: NonNullable<RacingSnapshot["data"]> }) {
             </li>
           );
         })}
+        {fresh.map((d) => (
+          <li key={d.id} className={s.dlItem} style={colorVar(d.color)}>
+            <div className={s.dlRow}>
+              <Avatar driver={d} size="md" />
+              <span className={s.dlName}><DriverName driver={d} /></span>
+              <span className={`${s.dlMeta} ${s.muted}`}>
+                {entrants.has(d.id) && <span className={s.chip} style={{ marginRight: 8 } as CSSProperties}>in the cup</span>}
+                no laps yet
+              </span>
+            </div>
+          </li>
+        ))}
       </ul>
     </section>
   );
