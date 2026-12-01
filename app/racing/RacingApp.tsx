@@ -12,7 +12,7 @@ import { CarsView } from "./cars";
 import { ScheduleView } from "./schedule";
 import { Avatar, BrandLogo, CarLabel, DriverName, nick, TrackIcon, TrackMapsContext } from "./visuals";
 import type { Combo, ComboStandings, Driver, Lap, LiveEvent, RacingSnapshot, Standing } from "./lib/types";
-import { TAB_COOKIE, tabPath, type Tab } from "./lib/tabs";
+import { competitionActive, TAB_COOKIE, tabPath, tonightOn, type Tab } from "./lib/tabs";
 
 
 const DriversContext = createContext<Driver[]>([]);
@@ -127,6 +127,9 @@ export default function RacingApp({ initial, initialTab = "live" }: { initial: R
 
   // Competitions (shown in their own tab) and a pop-up when someone takes the lead.
   const comps = useMemo(() => data?.competitions ?? [], [data?.competitions]);
+  const compOn = competitionActive(comps, snap.now);
+  const showTonight = tonightOn(snap) || tab === "live"; // a direct /racing/tonight link still works
+  const homeTab: Tab = compOn ? "compete" : showTonight ? "live" : "records";
   const leaders = useRef<Record<number, number | null> | null>(null);
   useEffect(() => {
     const now: Record<number, number | null> = {};
@@ -178,7 +181,7 @@ export default function RacingApp({ initial, initialTab = "live" }: { initial: R
       <canvas ref={canvasRef} className={s.dotCanvas} aria-hidden />
       <header className={s.topbar}>
         <div className={s.brand}>
-          <Link href="/racing" onClick={(e) => { e.preventDefault(); setTab("live"); window.scrollTo(0, 0); }}>
+          <Link href="/racing" onClick={(e) => { e.preventDefault(); setTab(homeTab); window.scrollTo(0, 0); }}>
             <span className={s.wordmark}>SIMSTATS</span>
             <span className={s.model}>SS-1</span>
           </Link>
@@ -206,7 +209,8 @@ export default function RacingApp({ initial, initialTab = "live" }: { initial: R
         )}
 
         <nav className={s.tabs} aria-label="Views">
-          {(["live", "records", "stats", "drivers", "cars", "compete", "schedule"] as Tab[]).map((t, i) => (
+          {((compOn ? ["compete", "schedule", "live", "records", "stats", "drivers", "cars"] : ["live", "records", "stats", "drivers", "cars", "compete", "schedule"]) as Tab[])
+            .filter((t) => t !== "live" || showTonight).map((t, i) => (
             <button key={t} className={`${s.tab} ${tab === t ? s.tabOn : ""}`} onClick={() => setTab(t)}>
               <span className={s.k}>0{i + 1}</span>
               {t === "live" ? (tonightActive || isLive ? "Tonight" : "Latest") : t === "records" ? "Records" : t === "stats" ? "Stats" : t === "drivers" ? "Drivers" : t === "cars" ? "Cars" : t === "schedule" ? "Schedule" : "Compete"}
