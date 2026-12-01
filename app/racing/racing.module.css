@@ -328,6 +328,8 @@
 @media (min-width: 1000px) {
   .compLayout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   .rulesSide { display: block; }
+  .sideCol { display: flex; flex-direction: column; gap: 16px; }
+  .sideCol > section { margin-bottom: 0; }
   .compLayout .rules { display: none; }
   .rulesSide .rulesList li { padding: 4px 0; }
 }
@@ -370,3 +372,9 @@
 .moreBtn { display: block; margin: 10px auto 0; background: none; border: 0; cursor: pointer; color: var(--muted);
   font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 4px 8px; }
 .moreBtn:hover { color: var(--accent); }
+
+/* the prize card */
+.prize { text-align: center; }
+.trophy { width: 100%; max-width: 280px; height: auto; display: block; margin: 4px auto 10px; filter: drop-shadow(0 6px 18px rgba(0,0,0,0.6)); }
+.prizeNums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.72rem; color: var(--muted); border-top: 1px solid var(--hair); padding-top: 10px; }
+.prizeNums b { display: block; color: var(--ink); font-size: 1.4rem; }

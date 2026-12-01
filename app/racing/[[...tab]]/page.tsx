@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import RacingApp from "../RacingApp";
-import { parseTab, tabPath } from "../lib/tabs";
+import { competitionActive, parseTab, tabPath, tonightOn } from "../lib/tabs";
 import { loadSnapshot } from "../lib/store";
 import type { RacingSnapshot } from "../lib/types";
 
@@ -20,8 +20,9 @@ const description =
 const image = { url: "/racing/opengraph-image", width: 1200, height: 630, alt: "SimStats: sim racing leaderboard" };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const tab = parseTab((await params).tab?.[0]) ?? "live";
-  const url = tabPath(tab);
+  const seg = (await params).tab?.[0];
+  const tab = parseTab(seg);
+  const url = tab ? tabPath(tab) : "/racing";
   return {
     title,
     description,
@@ -34,15 +35,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function RacingPage({ params }: Props) {
   // Old ?tab= links and the remembered tab for plain /racing are redirected in proxy.ts.
   const segs = (await params).tab ?? [];
-  const tab = segs.length ? parseTab(segs[0]) : "live";
-  if (segs.length === 1 && tab === "live") redirect("/racing");
+  if (segs.length === 1 && segs[0] === "live") redirect("/racing/tonight");
   if (segs.length === 1 && segs[0] === "nights") redirect("/racing/stats"); // Nights became Stats
-  if (segs.length > 1 || !tab || (segs.length === 1 && tab === "live")) notFound();
+  const named = segs.length ? parseTab(segs[0]) : null;
+  if (segs.length > 1 || (segs.length === 1 && !named)) notFound();
   let initial: RacingSnapshot;
   try {
     initial = await loadSnapshot();
   } catch {
     initial = { live: null, data: null, now: Date.now() / 1000 };
   }
+  // Plain /racing: the competition while one is on, else Tonight if racing tonight, else Records.
+  const tab = named ?? (competitionActive(initial.data?.competitions, initial.now) ? "compete" : tonightOn(initial) ? "live" : "records");
   return <RacingApp initial={initial} initialTab={tab} />;
 }

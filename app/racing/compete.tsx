@@ -70,10 +70,13 @@ export function CompeteView({ comps, drivers, now }: { comps: Competition[]; dri
         // collapsible row inside the card (the side card is hidden).
         <div key={c.id} className={s.compLayout}>
           <CompCard c={c} drivers={drivers} now={now} />
-          <aside className={`${s.card} ${s.rulesSide}`}>
-            <h2 className={s.cardTitle}><span>Rules</span></h2>
-            <Rules c={c} plain />
-          </aside>
+          <div className={s.sideCol}>
+            <PrizeCard c={c} />
+            <aside className={`${s.card} ${s.rulesSide}`}>
+              <h2 className={s.cardTitle}><span>Rules</span></h2>
+              <Rules c={c} plain />
+            </aside>
+          </div>
           <TrackCard c={c} />
         </div>
       ))}
@@ -327,6 +330,32 @@ function TrackCard({ c }: { c: Competition }) {
           <p className={`${s.tcText} ${s.muted}`}>{t.history}</p>
         </div>
       </div>
+    </section>
+  );
+}
+
+// Trophy pictures per competition (by name), supplied by the organiser.
+const TROPHIES: { match: RegExp; src: string; alt: string }[] = [
+  { match: /red bull winter cup/i, src: "/racing/trophy-red-bull-winter-cup.png", alt: "The Red Bull Winter Cup trophy: the Red Bull Ring's outline on a black base" },
+];
+
+/** What the winner gets: the pot (paid so far, and if everyone pays) and the trophy. */
+function PrizeCard({ c }: { c: Competition }) {
+  const trophy = TROPHIES.find((t) => t.match.test(c.name));
+  const ifAll = c.entrants * (c.fee_cents ?? 0);
+  const split = c.payouts.length > 1 ? c.payouts.map((p) => `P${p.place} ${p.percent}%`).join(" · ") : "Winner takes it all";
+  return (
+    <section className={`${s.card} ${s.prize}`}>
+      <h2 className={s.cardTitle}><span>The prize</span><span className={s.small}>{split}</span></h2>
+      {trophy && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className={s.trophy} src={trophy.src} alt={trophy.alt} width={640} height={654} />
+      )}
+      <div className={`${s.prizeNums} ${s.num}`}>
+        <span><b>{money(ifAll)}</b>pot with all {c.entrants} in</span>
+        <span><b>{money(c.pool_cents)}</b>paid so far ({c.paid_count ?? 0})</span>
+      </div>
+      {trophy && <p className={`${s.small} ${s.muted}`} style={{ margin: "8px 0 0" }}>Plus the trophy.</p>}
     </section>
   );
 }
