@@ -219,6 +219,8 @@ export function overlayPublic(data: RacingData | null, admin: AdminSnapshot | nu
     if (v.id != null) publicId.set(v.key, v.id);
     else {
       publicId.set(v.key, next);
+      // A driver added and then removed before the PC ever saw them: just don't show them.
+      if (v.archived) continue;
       drivers.push({ id: next--, name: v.name, nickname: v.nickname, color: v.color, archived: 0, photo: null });
     }
   }
