@@ -2,7 +2,7 @@
 // Latest SimStats snapshots pushed from the sim PC. Stored in Upstash Redis
 // (Vercel Marketplace) via its REST API; falls back to memory for local dev.
 
-import { overlayPublic, type AdminOp, type AdminSnapshot, type QueueResult } from "./admin";
+import { buildView, fallbackAdmin, overlayPublic, type AdminOp, type AdminSnapshot, type QueueResult } from "./admin";
 import type { RacingData, RacingLive, RacingSnapshot } from "./types";
 
 // "admin" holds private data (driver emails, who's paid): only ever served to the admin.
@@ -114,6 +114,13 @@ export async function loadSnapshot(): Promise<RacingSnapshot> {
 export async function loadAdmin(): Promise<{ data: RacingData | null; admin: AdminSnapshot | null; ops: AdminOp[]; last: QueueResult | null }> {
   const [data, admin, last] = await getMany([KEYS.data, KEYS.admin, QUEUE_RESULT]);
   return { data: parse<RacingData>(data), admin: parse<AdminSnapshot>(admin), ops: await queueList(), last: parse<QueueResult>(last) };
+}
+
+/** Driver id -> email (private; server-side only), including email changes still waiting for the PC. */
+export async function driverEmails(): Promise<Map<number, string>> {
+  const { data, admin, ops } = await loadAdmin();
+  const view = buildView(admin ?? fallbackAdmin(data), ops);
+  return new Map(view.drivers.filter((d) => d.id != null && d.email).map((d) => [d.id as number, d.email as string]));
 }
 
 // -- the admin queue ----------------------------------------------------------------------

@@ -11,8 +11,10 @@ const BOOKINGS = "racing:sched:bookings"; // id -> Booking (with its cancel toke
 const SLOTS = "racing:sched:slots"; // slot start (unix s) -> booking id
 
 export interface Window { id: string; start: number; end: number }
-export interface Booking { id: string; start: number; end: number; name: string; driver_id: number | null; created_at: number; token?: string }
-export type PublicBooking = Omit<Booking, "token">;
+// token (to cancel) and email (for the confirmation) are private: they never leave the server.
+export interface Booking { id: string; start: number; end: number; name: string; driver_id: number | null; created_at: number; token?: string; email?: string | null }
+export type PublicBooking = Omit<Booking, "token" | "email">;
+const pub = ({ token: _t, email: _e, ...rest }: Booking): PublicBooking => { void _t; void _e; return rest; };
 
 const parseAll = <T,>(h: Record<string, string>): T[] =>
   Object.values(h).flatMap((v) => { try { return [JSON.parse(v) as T]; } catch { return []; } });
@@ -20,8 +22,7 @@ const parseAll = <T,>(h: Record<string, string>): T[] =>
 export async function loadSchedule(now = Date.now() / 1000): Promise<{ windows: Window[]; bookings: PublicBooking[] }> {
   const [w, b] = await Promise.all([hashAll(WINDOWS), hashAll(BOOKINGS)]);
   const windows = parseAll<Window>(w).filter((x) => x.end > now).sort((a, z) => a.start - z.start);
-  const bookings = parseAll<Booking>(b).filter((x) => x.end > now).sort((a, z) => a.start - z.start)
-    .map(({ token: _t, ...rest }) => { void _t; return rest; });
+  const bookings = parseAll<Booking>(b).filter((x) => x.end > now).sort((a, z) => a.start - z.start).map(pub);
   return { windows, bookings };
 }
 
@@ -50,7 +51,7 @@ export async function deleteWindow(id: string): Promise<number> {
   return inside.length;
 }
 
-export async function book(start: number, name: string, driverId: number | null): Promise<{ booking: PublicBooking; token: string }> {
+export async function book(start: number, name: string, driverId: number | null, email: string | null = null): Promise<{ booking: PublicBooking; token: string }> {
   const now = Date.now() / 1000;
   name = name.trim().slice(0, 24);
   if (!name) throw new Error("Pick who's driving");
@@ -62,16 +63,14 @@ export async function book(start: number, name: string, driverId: number | null)
   const sameHour = parseAll<Booking>(await hashAll(BOOKINGS)).filter((x) => x.start === start);
   if (sameHour.some((x) => x.name.toLowerCase() === name.toLowerCase())) throw new Error(`${name} is already down for that hour`);
   const token = randomBytes(16).toString("hex");
-  const b: Booking = { id: randomUUID(), start, end: start + SLOT, name, driver_id: driverId, created_at: now, token };
+  const b: Booking = { id: randomUUID(), start, end: start + SLOT, name, driver_id: driverId, created_at: now, token, email };
   await hashSet(BOOKINGS, b.id, JSON.stringify(b));
-  const { token: _t, ...pub } = b;
-  void _t;
-  return { booking: pub, token };
+  return { booking: pub(b), token };
 }
 
-/** Cancel with the token the booker got back (kept in their browser), or as the admin. */
-/** Cancel; returns the cancelled booking (or null if there wasn't one). */
-export async function cancel(id: string, token: string | null, admin: boolean): Promise<PublicBooking | null> {
+/** Cancel with the token the booker got back (kept in their browser / their email link), or as
+ *  the admin. Returns the cancelled booking and the booker's email (or null if there wasn't one). */
+export async function cancel(id: string, token: string | null, admin: boolean): Promise<{ booking: PublicBooking; email: string | null } | null> {
   const b = parseAll<Booking>(await hashAll(BOOKINGS)).find((x) => x.id === id);
   if (!b) return null;
   if (!admin) {
@@ -80,13 +79,10 @@ export async function cancel(id: string, token: string | null, admin: boolean): 
   }
   await hashDel(BOOKINGS, id);
   await hashDel(SLOTS, String(b.start));
-  const { token: _t, ...pub } = b;
-  void _t;
-  return pub;
+  return { booking: pub(b), email: b.email ?? null };
 }
 
 /** Every booking from the last 60 days on (for the organiser's calendar feed). */
 export async function allBookings(now = Date.now() / 1000): Promise<PublicBooking[]> {
-  return parseAll<Booking>(await hashAll(BOOKINGS)).filter((b) => b.end > now - 60 * 86400).sort((a, z) => a.start - z.start)
-    .map(({ token: _t, ...rest }) => { void _t; return rest; });
+  return parseAll<Booking>(await hashAll(BOOKINGS)).filter((b) => b.end > now - 60 * 86400).sort((a, z) => a.start - z.start).map(pub);
 }

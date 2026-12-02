@@ -43,12 +43,13 @@ export function calendar(bookings: PublicBooking[], method: "PUBLISH" | "REQUEST
 
 // -- email ------------------------------------------------------------------------------
 
-async function send(subject: string, text: string, ics?: string): Promise<void> {
-  const key = process.env.RESEND_API_KEY, to = process.env.RACING_NOTIFY_EMAIL;
-  if (!key || !to) return;
+/** Send one email (to the organiser unless `to` is given). Quietly does nothing without a key. */
+async function send(subject: string, text: string, ics?: string, to?: string): Promise<void> {
+  const key = process.env.RESEND_API_KEY, dest = to || process.env.RACING_NOTIFY_EMAIL;
+  if (!key || !dest) return;
   const body: Record<string, unknown> = {
     from: process.env.RACING_EMAIL_FROM || "SimStats <racing@alexandermaat.com>",
-    to: [to], subject, text,
+    to: [dest], subject, text,
   };
   if (ics) body.attachments = [{ filename: "practice.ics", content: Buffer.from(ics).toString("base64"), content_type: "text/calendar; method=PUBLISH" }];
   const res = await fetch("https://api.resend.com/emails", {
@@ -60,20 +61,56 @@ async function send(subject: string, text: string, ics?: string): Promise<void> 
   if (!res.ok) console.error("booking email failed", res.status, (await res.text()).slice(0, 200));
 }
 
-export async function notifyBooked(b: PublicBooking): Promise<void> {
+const names = (bs: PublicBooking[]) => bs.map((b) => b.name).join(", ").replace(/, ([^,]*)$/, " and $1");
+
+/** To the organiser: who just booked (one email for a group booked together). */
+export async function notifyBooked(bs: PublicBooking[]): Promise<void> {
+  if (!bs.length) return;
+  const b = bs[0];
   await send(
-    `Sim booked: ${b.name}, ${when(b.start)}`,
-    `${b.name} booked the sim for practice:\n\n${when(b.start)} – ${hm(b.end)}\n\n` +
+    `Sim booked: ${names(bs)}, ${when(b.start)}`,
+    `${names(bs)} booked the sim for practice:\n\n${when(b.start)} – ${hm(b.end)}\n\n` +
       `Open the attached invite to add it to your calendar (or subscribe to the practice calendar once and it's automatic).\n` +
       `Schedule: ${SITE}/racing/schedule\nManage: ${SITE}/racing/admin\n`,
-    calendar([b]),
+    calendar(bs),
   );
 }
 
+/** To the person who's booked: the time, a calendar invite and a link to cancel from any device. */
+export async function confirmBooking(b: PublicBooking, email: string, token: string, others: string[] = []): Promise<void> {
+  const cancelUrl = `${SITE}/racing/schedule?cancel=${encodeURIComponent(b.id)}&token=${encodeURIComponent(token)}`;
+  const ics = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SimStats//Practice schedule//EN", "METHOD:PUBLISH",
+    "BEGIN:VEVENT", `UID:${b.id}@racing.alexandermaat.com`, `DTSTAMP:${icsTime(Date.now() / 1000)}`,
+    `DTSTART:${icsTime(b.start)}`, `DTEND:${icsTime(b.end)}`, `SUMMARY:${icsText("Sim practice at Alex's")}`,
+    `DESCRIPTION:${icsText(`Your practice hour on the sim.\nCancel: ${cancelUrl}`)}`, `URL:${SITE}/racing/schedule`,
+    "STATUS:CONFIRMED", "END:VEVENT", "END:VCALENDAR",
+  ].join("\r\n") + "\r\n";
+  await send(
+    `You're booked on the sim: ${when(b.start)}`,
+    `Hey ${b.name}, you're down for an hour on the sim:\n\n${when(b.start)} – ${hm(b.end)}\n` +
+      (others.length ? `Also coming: ${others.join(", ")}\n` : "") +
+      `\nThe invite is attached so it's in your calendar. Can't make it? Cancel here so someone else can take it:\n${cancelUrl}\n\n` +
+      `Schedule: ${SITE}/racing/schedule\n`,
+    ics, email,
+  );
+}
+
+/** To the organiser when someone cancels their own slot. */
 export async function notifyCancelled(b: PublicBooking): Promise<void> {
   await send(
     `Sim booking cancelled: ${b.name}, ${when(b.start)}`,
     `${b.name} cancelled their practice slot:\n\n${when(b.start)} – ${hm(b.end)}\n\n` +
       `It's gone from the practice calendar feed; if you added it from the email invite, delete it there.\n${SITE}/racing/schedule\n`,
+  );
+}
+
+/** To the person booked, when the organiser removes their slot. */
+export async function notifyRemoved(b: PublicBooking, email: string): Promise<void> {
+  await send(
+    `Sim practice cancelled: ${when(b.start)}`,
+    `Hey ${b.name}, your practice hour on the sim was cancelled:\n\n${when(b.start)} – ${hm(b.end)}\n\n` +
+      `If it's in your calendar, delete it there. Pick another time: ${SITE}/racing/schedule\n`,
+    undefined, email,
   );
 }
