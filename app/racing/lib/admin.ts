@@ -192,6 +192,9 @@ export function buildView(admin: AdminSnapshot | null, ops: AdminOp[]): AdminVie
       comps.delete(keyOf(op.comp));
     }
   }
+  // A removed driver is out of every competition (the PC keeps their entry, so restoring them brings it back).
+  const removed = new Set([...drivers.values()].filter((d) => d.archived).map((d) => d.key));
+  for (const c of comps.values()) c.entrants = c.entrants.filter((e) => !removed.has(e.driver));
   const nameOf = (d: ViewDriver) => (d.nickname || d.name).toLowerCase();
   return {
     drivers: [...drivers.values()].sort((a, b) => nameOf(a).localeCompare(nameOf(b))),
@@ -205,7 +208,25 @@ function parsePayout(text: string): number[] {
 }
 
 /** Public data with pending changes shown (no emails, no paid list: same as SimStats publishes). */
+/** Removed drivers are out of every competition (even if the PC that published this hasn't caught up). */
+function dropRemoved(data: RacingData): RacingData {
+  const removed = new Set(data.drivers.filter((d) => d.archived).map((d) => d.id));
+  if (!removed.size || !data.competitions?.some((c) => c.standings.some((r) => removed.has(r.driver_id)))) return data;
+  return {
+    ...data,
+    competitions: data.competitions.map((c) => {
+      const standings = c.standings.filter((r) => !removed.has(r.driver_id));
+      return standings.length === c.standings.length ? c : { ...c, standings, entrants: standings.length };
+    }),
+  };
+}
+
 export function overlayPublic(data: RacingData | null, admin: AdminSnapshot | null, ops: AdminOp[]): RacingData | null {
+  const out = overlay(data, admin, ops);
+  return out && dropRemoved(out);
+}
+
+function overlay(data: RacingData | null, admin: AdminSnapshot | null, ops: AdminOp[]): RacingData | null {
   admin = admin ?? fallbackAdmin(data);
   if (!data || !ops.length || !admin) return data;
   const view = buildView(admin, ops);
