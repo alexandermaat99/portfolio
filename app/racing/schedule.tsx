@@ -160,7 +160,12 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
       days.get(k)!.push({ start: t, bookings: sched.bookings.filter((b) => b.start === t) });
     }
   }
-  const driverColor = (b: Booking) => drivers.find((d) => d.id === b.driver_id)?.color;
+  // A booking made under a typed name (or before a new driver reached the PC) has no driver id:
+  // match it to the driver by nickname or name so it still gets their color.
+  const lower = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
+  const driverOf = (b: Booking) => drivers.find((d) => d.id === b.driver_id)
+    ?? drivers.find((d) => !d.archived && (lower(d.nickname) === lower(b.name) || lower(d.name) === lower(b.name)));
+  const driverColor = (b: Booking) => driverOf(b)?.color;
 
   return (
     <>
