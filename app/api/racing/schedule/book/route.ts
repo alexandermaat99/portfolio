@@ -6,7 +6,7 @@ import { sameOrigin } from "../../../../racing/lib/admin-auth";
 import { after } from "next/server";
 import { confirmBooking, notifyBooked } from "../../../../racing/lib/notify";
 import { book, loadSchedule, type PublicBooking } from "../../../../racing/lib/schedule";
-import { driverEmails } from "../../../../racing/lib/store";
+import { driverEmails, loadSnapshot } from "../../../../racing/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +30,15 @@ export async function POST(req: Request) {
   const list = people(body);
   if (!list.length || list.every((p) => !p.name.trim())) return Response.json({ error: "Pick who's driving" }, { status: 400 });
   const emails = await driverEmails().catch(() => new Map<number, string>());
+  // Someone typed a driver's name instead of picking them: link the booking to that driver
+  // (their color on the schedule, their email for the confirmation).
+  const drivers = (await loadSnapshot().catch(() => null))?.data?.drivers ?? [];
+  const lower = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
+  for (const p of list) {
+    if (p.driver_id != null) continue;
+    const d = drivers.find((x) => x.id > 0 && !x.archived && (lower(x.nickname) === lower(p.name) || lower(x.name) === lower(p.name)));
+    if (d) p.driver_id = d.id;
+  }
   const done: { booking: PublicBooking; token: string; email: string | null }[] = [];
   const errors: string[] = [];
   for (const p of list) {
