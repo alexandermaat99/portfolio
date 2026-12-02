@@ -1,7 +1,8 @@
 "use client";
 // app/racing/schedule.tsx: the Schedule tab. Open windows (set by the organiser) split into
-// 1-hour slots; tap a free one, pick who you are, and it's yours. Your bookings are remembered in
-// this browser (with a cancel token), so you can cancel them yourself.
+// 1-hour slots; tap one, pick who's coming (one person or a group), and book. Each booking's
+// cancel token is remembered in this browser, and emailed to the person (with a cancel link),
+// so they can cancel from anywhere. The organiser (admin cookie) can remove any booking.
 
 import { useEffect, useState, type CSSProperties } from "react";
 import s from "./racing.module.css";
@@ -10,7 +11,8 @@ import type { Competition, Driver } from "./lib/types";
 
 interface Win { id: string; start: number; end: number }
 interface Booking { id: string; start: number; end: number; name: string; driver_id: number | null }
-interface Sched { windows: Win[]; bookings: Booking[] }
+interface Sched { windows: Win[]; bookings: Booking[]; admin?: boolean }
+interface Guest { name: string; email: string }
 
 const MINE = "racingBookings"; // localStorage: booking id -> cancel token
 const SLOT = 3600;
@@ -31,8 +33,9 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
   const [sched, setSched] = useState<Sched | null>(null);
   const [mine, setMine] = useState<Record<string, string>>({});
   const [picking, setPicking] = useState<number | null>(null); // slot start being booked
-  const [who, setWho] = useState<string>("");
-  const [other, setOther] = useState("");
+  const [who, setWho] = useState<Set<number>>(new Set()); // drivers ticked for this booking
+  const [guests, setGuests] = useState<Guest[]>([]); // anyone else, by name (+ email for a confirmation)
+  const [note, setNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<"calendar" | "list">("calendar");
@@ -42,7 +45,18 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
     setMine(readMine());
     // The grid needs room: phones start on the list (either can be picked).
     if (!window.matchMedia("(min-width: 760px)").matches) setView("list");
-    setWho(localStorage.getItem("racingMe") || "");
+    const me = Number(localStorage.getItem("racingMe"));
+    if (me > 0) setWho(new Set([me]));
+    // Opened from the cancel link in a confirmation email: this browser can now cancel that booking.
+    const q = new URLSearchParams(window.location.search);
+    const cid = q.get("cancel"), tok = q.get("token");
+    if (cid && tok) {
+      const next = { ...readMine(), [cid]: tok };
+      localStorage.setItem(MINE, JSON.stringify(next));
+      setMine(next);
+      setNote("Your booking is marked below: tap Cancel next to your name to free the slot.");
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     let alive = true;
     const load = () => fetch("/api/racing/schedule", { cache: "no-store" }).then((r) => r.json()).then((j) => alive && setSched(j)).catch(() => {});
     load();
@@ -57,43 +71,81 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
     .sort((x, y) => (x.nickname || x.name).localeCompare(y.nickname || y.name));
   const nick = (d: Driver) => d.nickname || d.name;
 
+  const toggle = (id: number) => setWho((w) => { const n = new Set(w); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const resetForm = () => { setGuests([]); setPicking(null); };
+
   const doBook = async (start: number) => {
-    const d = active.find((x) => String(x.id) === who);
-    const name = d ? nick(d) : other.trim();
-    setBusy(true); setErr(null);
+    const people = [
+      ...active.filter((d) => who.has(d.id)).map((d) => ({ name: nick(d), driver_id: d.id > 0 ? d.id : undefined })),
+      ...guests.filter((g) => g.name.trim()).map((g) => ({ name: g.name.trim(), email: g.email.trim() || undefined })),
+    ];
+    if (!people.length) return setErr("Pick who's coming");
+    setBusy(true); setErr(null); setNote(null);
     try {
-      const out = await post("/api/racing/schedule/book", { start, name, driver_id: d && d.id > 0 ? d.id : undefined });
-      const next = { ...readMine(), [out.booking.id]: out.token };
+      const out = await post("/api/racing/schedule/book", { start, people });
+      const next = { ...readMine() };
+      for (const b of out.bookings as { booking: Booking; token: string; emailed: boolean }[]) next[b.booking.id] = b.token;
       localStorage.setItem(MINE, JSON.stringify(next));
-      localStorage.setItem("racingMe", who);
-      setMine(next); setSched(out.schedule); setPicking(null);
+      if (who.size === 1) localStorage.setItem("racingMe", String([...who][0]));
+      const emailed = (out.bookings as { booking: Booking; emailed: boolean }[]).filter((b) => b.emailed).map((b) => b.booking.name);
+      setNote([
+        `Booked ${(out.bookings as unknown[]).length === 1 ? "" : `${(out.bookings as unknown[]).length} people `}for ${day(start)}, ${time(start)}.`,
+        emailed.length ? `Confirmation sent to ${emailed.join(", ")}.` : "",
+        out.errors?.length ? `Not booked: ${out.errors.join(" · ")}` : "",
+      ].filter(Boolean).join(" "));
+      setMine(next); setSched(out.schedule); resetForm();
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
-  const doCancel = async (id: string) => {
-    if (!confirm("Cancel this booking?")) return;
+  const doCancel = async (b: Booking) => {
+    const own = !!mine[b.id];
+    if (!confirm(own ? "Cancel this booking?" : `Remove ${b.name}'s ${time(b.start)} slot? They'll get an email if we have their address.`)) return;
     setBusy(true); setErr(null);
     try {
-      const out = await post("/api/racing/schedule/cancel", { id, token: mine[id] });
-      const next = { ...readMine() }; delete next[id];
+      const out = await post("/api/racing/schedule/cancel", { id: b.id, token: mine[b.id] });
+      const next = { ...readMine() }; delete next[b.id];
       localStorage.setItem(MINE, JSON.stringify(next));
       setMine(next); setSched(out.schedule);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
+  // Your own bookings (this browser) can be cancelled; the organiser can remove anyone's.
+  const cancelBtn = (b: Booking, label = "Cancel") => (mine[b.id] || sched?.admin) ? (
+    <button className={c.link} disabled={busy} onClick={() => doCancel(b)}>{mine[b.id] ? label : "Remove"}</button>
+  ) : null;
 
-  const bookForm = (start: number) => (
-    <span className={c.form}>
-      <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Who's driving">
-        <option value="">Who are you?</option>
-        {active.map((d) => <option key={d.id} value={String(d.id)}>{nick(d)}</option>)}
-        <option value="other">Someone else…</option>
-      </select>
-      {who === "other" && <input value={other} onChange={(e) => setOther(e.target.value)} placeholder="Your name" maxLength={24} />}
-      <button className={c.book} disabled={busy || !who || (who === "other" && !other.trim())} onClick={() => doBook(start)}>Book</button>
-      <button className={c.link} onClick={() => setPicking(null)}>Back</button>
-    </span>
-  );
+  const bookForm = (start: number) => {
+    const already = new Set((sched?.bookings ?? []).filter((b) => b.start === start).map((b) => b.driver_id));
+    const choices = active.filter((d) => !already.has(d.id));
+    const count = [...who].filter((id) => choices.some((d) => d.id === id)).length + guests.filter((g) => g.name.trim()).length;
+    return (
+      <div className={c.groupForm}>
+        <div className={c.pickLabel}>Who&apos;s coming? <span className={s.muted}>pick everyone in your group</span></div>
+        <div className={c.chips}>
+          {choices.map((d) => (
+            <button key={d.id} type="button" className={`${c.chip} ${who.has(d.id) ? c.chipOn : ""}`} aria-pressed={who.has(d.id)}
+              style={{ "--c": d.color } as CSSProperties} onClick={() => toggle(d.id)}>
+              <i className={c.dot} /> {nick(d)}
+            </button>
+          ))}
+        </div>
+        {guests.map((g, i) => (
+          <div key={i} className={c.guest}>
+            <input value={g.name} placeholder="Name" maxLength={24} aria-label="Guest name"
+              onChange={(e) => setGuests((gs) => gs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+            <input value={g.email} placeholder="Email for a confirmation (optional)" type="email" maxLength={120} aria-label="Guest email"
+              onChange={(e) => setGuests((gs) => gs.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))} />
+            <button className={c.link} onClick={() => setGuests((gs) => gs.filter((_, j) => j !== i))}>✕</button>
+          </div>
+        ))}
+        <span className={c.form}>
+          {guests.length < 6 && <button type="button" className={c.link} onClick={() => setGuests((gs) => [...gs, { name: "", email: "" }])}>+ Someone else</button>}
+          <button className={c.book} disabled={busy || !count} onClick={() => doBook(start)}>{count > 1 ? `Book ${count} people` : "Book"}</button>
+          <button className={c.link} onClick={resetForm}>Back</button>
+        </span>
+      </div>
+    );
+  };
 
   if (!sched) return <div className={`${s.card} ${s.empty}`}>Loading the schedule…</div>;
   const now = Date.now() / 1000;
@@ -112,7 +164,7 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
   return (
     <>
       <p className={`${s.small} ${s.muted} ${c.intro}`}>
-        Book an hour on the sim for practice. Tap a free slot and pick who you are. Several people can book the same hour (you take turns), and you can see who else is coming. You can cancel your own bookings from this device. Times are the rig&apos;s local time ({rigTzLabel()}).
+        Book an hour on the sim for practice. Tap a slot and pick who&apos;s coming: just you, or your whole group (several people can share an hour and take turns). Everyone with an email on file gets a confirmation with a calendar invite and a cancel link. Times are the rig&apos;s local time ({rigTzLabel()}).
       </p>
       <div className={c.toolbar}>
         <span className={s.seg}>
@@ -121,10 +173,11 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
         </span>
       </div>
       {err && <div className={`${s.card} ${c.err}`}>{err}</div>}
+      {note && <div className={`${s.card} ${c.note}`}>{note} <button className={c.link} onClick={() => setNote(null)}>OK</button></div>}
       {days.size > 0 && view === "calendar" ? (
         <WeekGrid sched={sched} now={now} weekOffset={weekOffset} setWeekOffset={setWeekOffset} mine={mine}
           picking={picking} setPicking={(t) => { setPicking(t); setErr(null); }} bookForm={bookForm}
-          onCancel={doCancel} busy={busy} colorOf={driverColor} />
+          cancelBtn={cancelBtn} colorOf={driverColor} />
       ) : !days.size ? (
         <div className={`${s.card} ${s.empty}`}>No practice times open right now. Check back soon.</div>
       ) : (
@@ -140,13 +193,13 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
                     {bookings.map((b) => (
                       <span key={b.id} className={c.who} style={{ "--c": driverColor(b) ?? "var(--muted)" } as CSSProperties}>
                         <i className={c.dot} /> {b.name}
-                        {mine[b.id] && <button className={c.link} disabled={busy} onClick={() => doCancel(b.id)}>Cancel</button>}
+                        {cancelBtn(b)}
                       </span>
                     ))}
                     {picking === start ? (
                       bookForm(start)
                     ) : (
-                      <button className={c.open} onClick={() => { setPicking(start); setErr(null); }}>{bookings.length ? "+ join" : "Open · book it"}</button>
+                      <button className={c.open} onClick={() => { setPicking(start); setErr(null); }}>{bookings.length ? "+ Add people" : "Open · book it"}</button>
                     )}
                   </li>
                 );
@@ -161,10 +214,10 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
 
 // -- the week grid --------------------------------------------------------------------------
 
-function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPicking, bookForm, onCancel, busy, colorOf }: {
+function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPicking, bookForm, cancelBtn, colorOf }: {
   sched: Sched; now: number; weekOffset: number; setWeekOffset: (n: number) => void; mine: Record<string, string>;
   picking: number | null; setPicking: (t: number | null) => void; bookForm: (start: number) => React.ReactNode;
-  onCancel: (id: string) => void; busy: boolean; colorOf: (b: Booking) => string | undefined;
+  cancelBtn: (b: Booking, label?: string) => React.ReactNode; colorOf: (b: Booking) => string | undefined;
 }) {
   // Every open hour (on the rig's clock), keyed "YYYY-MM-DD|hour". Late windows past midnight
   // stay under the evening they start in.
@@ -251,7 +304,7 @@ function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPic
             <span className={c.form}>
               <span>Coming: {picked.map((b, i) => (
                 <span key={b.id}>{i ? ", " : ""}<b>{b.name}</b>
-                  {mine[b.id] && <button className={c.link} disabled={busy} onClick={() => onCancel(b.id)}>cancel mine</button>}
+                  {cancelBtn(b, "cancel mine")}
                 </span>
               ))}</span>
             </span>

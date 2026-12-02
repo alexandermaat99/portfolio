@@ -47,3 +47,15 @@
 .cellSel { outline: 2px solid var(--ink); outline-offset: 1px; }
 .panel { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
 .cellMore { margin-left: 6px; font-family: var(--mono); font-size: 0.66rem; color: var(--ink); background: rgba(255,255,255,0.12); border-radius: 3px; padding: 1px 4px; flex: none; }
+
+/* booking a group: tick drivers, add anyone else by name */
+.note { color: var(--ink); font-size: 0.9rem; }
+.groupForm { flex-basis: 100%; display: flex; flex-direction: column; gap: 10px; padding: 4px 0 2px; }
+.pickLabel { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 0.86rem; font-weight: 600; color: var(--muted); background: transparent; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 7px; }
+.chip:hover { border-color: var(--muted); color: var(--ink); }
+.chipOn { color: var(--ink); border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); }
+.guest { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.guest input { font: inherit; font-size: 0.9rem; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; min-width: 0; flex: 1 1 160px; }
