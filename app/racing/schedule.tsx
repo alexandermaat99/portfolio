@@ -111,7 +111,7 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
   };
   // Your own bookings (this browser) can be cancelled; the organiser can remove anyone's.
   const cancelBtn = (b: Booking, label = "Cancel") => (mine[b.id] || sched?.admin) ? (
-    <button className={c.link} disabled={busy} onClick={() => doCancel(b)}>{mine[b.id] ? label : "Remove"}</button>
+    <button className={c.cancel} disabled={busy} onClick={() => doCancel(b)}>{mine[b.id] ? label : "Remove"}</button>
   ) : null;
 
   const bookForm = (start: number) => {
@@ -304,7 +304,7 @@ function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPic
             <span className={c.form}>
               <span>Coming: {picked.map((b, i) => (
                 <span key={b.id}>{i ? ", " : ""}<b>{b.name}</b>
-                  {cancelBtn(b, "cancel mine")}
+                  {cancelBtn(b, "Cancel mine")}
                 </span>
               ))}</span>
             </span>

@@ -59,3 +59,9 @@
 .chipOn { color: var(--ink); border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); }
 .guest { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .guest input { font: inherit; font-size: 0.9rem; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; min-width: 0; flex: 1 1 160px; }
+
+/* cancel your own booking / remove someone's (admin): easy to see and to tap */
+.cancel { font: inherit; font-size: 0.82rem; font-weight: 600; color: var(--bad); background: transparent; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--bad) 70%, transparent); border-radius: 4px; padding: 6px 12px; min-height: 34px; margin-left: 8px; }
+.cancel:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.cancel:disabled { opacity: 0.4; cursor: default; }
