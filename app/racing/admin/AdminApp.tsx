@@ -109,13 +109,20 @@ export default function AdminApp({ initial }: { initial: AdminState }) {
             </ul>
           )}
           {st.last?.errors.length ? (
-            <ul className={a.pending}>
-              {st.last.errors.map((e) => (
-                <li key={e.id} className={a.bad}>
-                  <span className={`${s.chip} ${s.chipBad}`}>failed</span> {e.summary}: {e.error}
-                </li>
-              ))}
-            </ul>
+            <div className={a.failedBox}>
+              <div className={s.small}>
+                <span className={s.muted}>The PC couldn&apos;t apply {st.last.errors.length === 1 ? "this change" : "these changes"} when it synced {ago(st.last.at)}.
+                  A later change may already have sorted it; check the driver or competition below.</span>
+                <button className={a.linkBtn} disabled={busy} onClick={() => run(() => call("/api/racing/admin/dismiss", {}))}>Dismiss</button>
+              </div>
+              <ul className={a.pending}>
+                {st.last.errors.map((e) => (
+                  <li key={e.id} className={a.bad}>
+                    <span className={`${s.chip} ${s.chipBad}`}>failed</span> {e.summary}: {e.error}
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
           {err && <div className={a.bad}>{err}</div>}
         </section>
