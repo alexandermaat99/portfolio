@@ -652,6 +652,7 @@ function DriversView({ data }: { data: NonNullable<RacingSnapshot["data"]> }) {
                   <DriverName driver={driver!} />
                 </span>
                 <span className={`${s.dlMeta} ${s.num}`}>
+                  {entrants.has(id) && <span className={s.chip} style={{ marginRight: 8 } as CSSProperties}>in the cup</span>}
                   {st.favorite_car && <BrandLogo car={st.favorite_car.name} />}
                   {st.laps} laps
                   {st.records > 0 && <span className={s.dlRec}>{st.records} rec</span>}
