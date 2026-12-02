@@ -43,8 +43,9 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
 
   useEffect(() => {
     setMine(readMine());
-    // The grid needs room: phones start on the list (either can be picked).
-    if (!window.matchMedia("(min-width: 760px)").matches) setView("list");
+    // The grid needs room: phones and tablets (touch, or a narrow window) start on the list.
+    // Touch counts too, so a phone in landscape or "desktop site" mode still gets the list.
+    if (window.matchMedia("(max-width: 759px), (pointer: coarse)").matches) setView("list");
     const me = Number(localStorage.getItem("racingMe"));
     if (me > 0) setWho(new Set([me]));
     // Opened from the cancel link in a confirmation email: this browser can now cancel that booking.
