@@ -56,3 +56,4 @@ section > .primary { width: 100%; }
 
 .tagOk { color: var(--pb); border-color: rgba(34, 192, 110, 0.5); }
 .noEmail { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.failedBox { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--hair); padding-top: 8px; }

@@ -150,6 +150,11 @@ export async function queueRemove(ids: string[]): Promise<void> {
   }
 }
 
+export async function clearQueueResult(): Promise<void> {
+  if (redisConfig()) await redis(["DEL", QUEUE_RESULT]);
+  else memory.delete(QUEUE_RESULT);
+}
+
 export async function saveQueueResult(result: QueueResult): Promise<void> {
   if (redisConfig()) await redis(["SET", QUEUE_RESULT, JSON.stringify(result)]);
   else memory.set(QUEUE_RESULT, JSON.stringify(result));
