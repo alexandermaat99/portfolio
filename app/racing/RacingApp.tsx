@@ -238,7 +238,7 @@ export default function RacingApp({ initial, initialTab = "live" }: { initial: R
         ) : tab === "schedule" ? (
           <ScheduleView drivers={data.drivers} comps={comps} />
         ) : tab === "compete" ? (
-          <CompeteView comps={comps} drivers={data.drivers} now={snap.now} onSchedule={() => { setTab("schedule"); window.scrollTo(0, 0); }} />
+          <CompeteView comps={comps} drivers={data.drivers} now={snap.now} analysis={data.analysis} onSchedule={() => { setTab("schedule"); window.scrollTo(0, 0); }} />
         ) : (
           <StatsView data={data} comps={comps} now={snap.now} />
         )}
