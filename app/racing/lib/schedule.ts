@@ -12,9 +12,12 @@ const SLOTS = "racing:sched:slots"; // slot start (unix s) -> booking id
 
 export interface Window { id: string; start: number; end: number }
 // token (to cancel) and email (for the confirmation) are private: they never leave the server.
-export interface Booking { id: string; start: number; end: number; name: string; driver_id: number | null; created_at: number; token?: string; email?: string | null }
-export type PublicBooking = Omit<Booking, "token" | "email">;
-const pub = ({ token: _t, email: _e, ...rest }: Booking): PublicBooking => { void _t; void _e; return rest; };
+export interface Booking { id: string; start: number; end: number; name: string; driver_id: number | null; created_at: number; token?: string; email?: string | null; reminded_at?: number }
+export type PublicBooking = Omit<Booking, "token" | "email" | "reminded_at">;
+const pub = ({ token: _t, email: _e, reminded_at: _r, ...rest }: Booking): PublicBooking => { void _t; void _e; void _r; return rest; };
+
+export const REMIND_BEFORE = 2 * 3600; // reminder email this long before a slot...
+const REMIND_MIN_NOTICE = 3 * 3600; // ...only for slots booked at least this far ahead (no reminder for "in an hour")
 
 const parseAll = <T,>(h: Record<string, string>): T[] =>
   Object.values(h).flatMap((v) => { try { return [JSON.parse(v) as T]; } catch { return []; } });
@@ -80,6 +83,21 @@ export async function cancel(id: string, token: string | null, admin: boolean): 
   await hashDel(BOOKINGS, id);
   await hashDel(SLOTS, String(b.start));
   return { booking: pub(b), email: b.email ?? null };
+}
+
+/** Bookings due a reminder now (private: with email and cancel token). Marked as reminded, so each
+ *  booking gets at most one, even if the timer fires twice. */
+export async function takeDueReminders(now = Date.now() / 1000): Promise<{ booking: PublicBooking; email: string; token: string; others: string[] }[]> {
+  const all = parseAll<Booking>(await hashAll(BOOKINGS));
+  const due = all.filter((b) => b.email && b.token && !b.reminded_at && b.start > now && b.start - now <= REMIND_BEFORE
+    && b.start - b.created_at >= REMIND_MIN_NOTICE);
+  const out = [];
+  for (const b of due) {
+    await hashSet(BOOKINGS, b.id, JSON.stringify({ ...b, reminded_at: now }));
+    const others = all.filter((x) => x.start === b.start && x.id !== b.id).map((x) => x.name);
+    out.push({ booking: pub(b), email: b.email as string, token: b.token as string, others });
+  }
+  return out;
 }
 
 /** Every booking from the last 60 days on (for the organiser's calendar feed). */
