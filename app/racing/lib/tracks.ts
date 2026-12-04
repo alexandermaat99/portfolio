@@ -53,10 +53,10 @@ const INFO: TrackInfo[] = [
       "of that kerb.",
     turnList: [
       { n: 1, at: 0.1, dir: "right", limit: "On the exit, the edge of the red/white kerb. Careful: the yellow sausage kerb next to it can upset the car." },
-      { n: 2, at: 0.25, dir: "left", limit: "The edge of the red/white kerb on the exit (the inside of the kink: no cutting it)." },
+      { n: 2, at: 0.25, dir: "left", limit: "The edge of the red/white kerb on the exit, which is on the inside here: don't cut the kink." },
       { n: 3, at: 0.318, dir: "right" },
       { n: 4, at: 0.51, dir: "right" },
-      { n: 5, at: 0.555, dir: "right", limit: "On the exit, the edge of the red/white kerb (the inside of the kink: no cutting it)." },
+      { n: 5, at: 0.555, dir: "right", limit: "The edge of the red/white kerb on the exit, which is on the inside here: don't cut the bend." },
       { n: 6, at: 0.625, dir: "left" },
       { n: 7, at: 0.7, dir: "left", limit: "At the apex, the edge of the red/white kerb. On the exit, the edge of the red/white kerb." },
       { n: 8, at: 0.75, dir: "right", limit: "On the exit, the edge of the green/white kerb." },

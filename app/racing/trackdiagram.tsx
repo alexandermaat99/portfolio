@@ -131,8 +131,16 @@ export function TrackDiagram({ map, bounds, turns, label }: {
   const { ref, pts } = useOutline(map, N);
   const secs = bounds && bounds.length ? bounds : [0];
   const mid = pts ? centroid(pts) : null;
+  const badges = pts && mid && turns ? placeTurns(pts, turns, mid) : [];
+  // Crop to the drawing (the outline only fills its 0-100 box one way).
+  let box = "-12 -12 124 124";
+  if (pts) {
+    const xs = [...pts.map((q) => q[0]), ...badges.map((b) => b.x)], ys = [...pts.map((q) => q[1]), ...badges.map((b) => b.y)];
+    const x0 = Math.min(...xs) - 9, y0 = Math.min(...ys) - 9, x1 = Math.max(...xs) + 9, y1 = Math.max(...ys) + 9;
+    box = `${x0.toFixed(1)} ${y0.toFixed(1)} ${(x1 - x0).toFixed(1)} ${(y1 - y0).toFixed(1)}`;
+  }
   return (
-    <svg viewBox="-12 -12 124 124" className={s.tdSvg} role="img" aria-label={label}>
+    <svg viewBox={box} className={s.tdSvg} role="img" aria-label={label}>
       <path ref={ref} d={map} className={s.tdBase} />
       {pts && secs.map((b, k) => {
         const e = k + 1 < secs.length ? secs[k + 1] : 1;
@@ -141,7 +149,7 @@ export function TrackDiagram({ map, bounds, turns, label }: {
         return <path key={k} d={d} className={s.tdSeg} style={{ stroke: SECTOR_COLORS[k % SECTOR_COLORS.length] }} />;
       })}
       {pts && <SectorMarks pts={pts} bounds={secs} />}
-      {pts && mid && turns && placeTurns(pts, turns, mid).map(({ t, p, x, y }) => (
+      {badges.map(({ t, p, x, y }) => (
         <g key={t.n} className={t.limit ? s.tdTurnLimit : s.tdTurn}>
           <line x1={p[0]} y1={p[1]} x2={x} y2={y} className={s.tdLeader} />
           <circle cx={x} cy={y} r={3.4} />
