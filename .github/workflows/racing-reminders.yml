@@ -1,0 +1,17 @@
+# Every 10 minutes, ask the site to send any sim-practice reminder emails that are due (~2 hours
+# before each booked slot). Runs on GitHub, so reminders don't depend on the sim PC or any home machine.
+name: racing reminders
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Send due reminders
+        env:
+          TOKEN: ${{ secrets.RACING_INGEST_TOKEN }}
+        run: |
+          curl -fsS -X POST https://www.alexandermaat.com/api/racing/schedule/remind -H "Authorization: Bearer $TOKEN"
