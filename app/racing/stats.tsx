@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import s from "./racing.module.css";
 import st from "./stats.module.css";
 import type { Competition, Driver, RacingData, TrackAnalysis } from "./lib/types";
+import { SectorMarks } from "./trackdiagram";
 import { DriverName, TrackIcon } from "./visuals";
 
 const fmtLap = (t: number | null | undefined) => {
@@ -116,7 +117,7 @@ function Compare({ a, trackKey, map, driverOf }: {
         .
       </p>
       <div className={st.compareGrid}>
-        {map ? <TrackGains map={map} trackKey={trackKey} A={A} B={B} dA={dA} dB={dB} /> : null}
+        {map ? <TrackGains map={map} trackKey={trackKey} A={A} B={B} dA={dA} dB={dB} bounds={bounds} /> : null}
         <GapChart lead={lead} bounds={bounds} dA={dA} dB={dB} />
       </div>
       {sectors && (
@@ -164,8 +165,8 @@ function DriverSelect({ value, ids, driverOf, onChange, lap }: {
 }
 
 /** The track outline, each 1% stretch painted in the color of whoever is quicker through it. */
-function TrackGains({ map, trackKey, A, B, dA, dB }: {
-  map: string; trackKey: string; A: number[]; B: number[]; dA?: Driver; dB?: Driver;
+function TrackGains({ map, trackKey, A, B, dA, dB, bounds }: {
+  map: string; trackKey: string; A: number[]; B: number[]; dA?: Driver; dB?: Driver; bounds?: number[] | null;
 }) {
   const pathRef = useRef<SVGPathElement>(null);
   const [pts, setPts] = useState<[number, number][] | null>(null);
@@ -197,6 +198,7 @@ function TrackGains({ map, trackKey, A, B, dA, dB }: {
             </g>
           );
         })}
+        {pts && bounds && bounds.length > 1 && <SectorMarks pts={pts} bounds={bounds} startLine={false} plain />}
         {pts && <circle cx={pts[0][0]} cy={pts[0][1]} r={2.6} className={st.startDot} />}
         {pts && hover != null && <circle cx={pts[hover][0]} cy={pts[hover][1]} r={2.4} className={st.hoverDot} />}
       </svg>
@@ -207,7 +209,7 @@ function TrackGains({ map, trackKey, A, B, dA, dB }: {
           </span>
         ) : (
           <>
-            <Legend items={[dA, dB]} /> <span className={s.muted}>brighter = bigger gain · dot = start/finish</span>
+            <Legend items={[dA, dB]} /> <span className={s.muted}>brighter = bigger gain · dot = start/finish{bounds && bounds.length > 1 ? " · ticks = sector lines" : ""}</span>
           </>
         )}
       </figcaption>

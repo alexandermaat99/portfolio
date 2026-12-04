@@ -386,3 +386,22 @@
 .enter a:hover { text-decoration: underline; }
 .linkLike { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
 .linkLike:hover { text-decoration: underline; }
+
+/* Track diagram (trackdiagram.tsx): SimStats' outline with sectors and numbered turns; track-limit rules beside it */
+.tdSvg { width: 100%; max-height: 440px; display: block; }
+.tdBase { fill: none; stroke: var(--line); stroke-width: 6; stroke-linejoin: round; }
+.tdSeg { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.tdTick { stroke: var(--ink); stroke-width: 0.9; }
+.tdStart { stroke: var(--ink); stroke-width: 2.2; stroke-dasharray: 1.1 1.1; }
+.tdSecLabel { font-family: var(--mono); font-size: 4.4px; font-weight: 700; }
+.tdTurn circle { fill: var(--panel2); stroke: var(--muted); stroke-width: 0.5; }
+.tdTurn text, .tdTurnLimit text { font-family: var(--mono); font-size: 3.5px; font-weight: 700; fill: var(--ink); }
+.tdTurnLimit circle { fill: var(--bad); }
+.tdTurnLimit text { fill: #fff; }
+.tlKey { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.78rem; margin-top: 8px; }
+.tlKey i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+.tlList { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.tlList li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; font-size: 0.88rem; line-height: 1.45; }
+.tlBadge { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--bad); color: #fff;
+  font-family: var(--mono); font-size: 0.75rem; font-weight: 700; }
+.tdLeader { stroke: var(--muted); stroke-width: 0.4; }

@@ -1,0 +1,153 @@
+"use client";
+// app/racing/trackdiagram.tsx: the track drawn from SimStats' own outline (a 0-100 SVG path that starts at the
+// start/finish line and runs in the driving direction), with its timing sectors and numbered turns marked.
+// A point's place on the path = its share of the lap, the same "lap fraction" SimStats uses for sectors.
+
+import { useEffect, useRef, useState } from "react";
+import s from "./racing.module.css";
+import type { TurnInfo } from "./lib/tracks";
+
+type Pt = [number, number];
+
+// Sector colors: not the timing colors (purple / green / yellow mean fastest / your best / slower elsewhere).
+export const SECTOR_COLORS = ["#4cc9f0", "#ececE6", "#ff9f1c", "#b5e48c", "#f28482", "#a0c4ff"];
+
+/** Points evenly spaced along the outline: pts[i] is i/n of the way round (client-side, from the rendered path). */
+export function useOutline(map: string | undefined, n: number) {
+  const ref = useRef<SVGPathElement>(null);
+  const [pts, setPts] = useState<Pt[] | null>(null);
+  useEffect(() => {
+    const p = ref.current;
+    if (!p || !map) return;
+    const len = p.getTotalLength();
+    setPts(Array.from({ length: n + 1 }, (_, i) => {
+      const q = p.getPointAtLength((len * i) / n);
+      return [q.x, q.y];
+    }));
+  }, [map, n]);
+  return { ref, pts };
+}
+
+const wrap = (f: number) => ((f % 1) + 1) % 1;
+const at = (pts: Pt[], f: number): Pt => pts[Math.round(wrap(f) * (pts.length - 1))];
+const unit = ([x, y]: Pt): Pt => {
+  const l = Math.hypot(x, y) || 1;
+  return [x / l, y / l];
+};
+
+function centroid(pts: Pt[]): Pt {
+  const n = pts.length - 1;
+  let x = 0, y = 0;
+  for (let i = 0; i < n; i++) { x += pts[i][0]; y += pts[i][1]; }
+  return [x / n, y / n];
+}
+
+/** Sideways from the track at f, pointing away from the middle of the circuit. */
+function outward(pts: Pt[], f: number, mid: Pt): Pt {
+  const a = at(pts, f - 0.006), b = at(pts, f + 0.006), p = at(pts, f);
+  let nrm = unit([-(b[1] - a[1]), b[0] - a[0]]);
+  if (nrm[0] * (p[0] - mid[0]) + nrm[1] * (p[1] - mid[1]) < 0) nrm = [-nrm[0], -nrm[1]];
+  return nrm;
+}
+
+/** Away from the corner's own centre (the outside of the bend); falls back to `outward` on near-straights. */
+function outsideOfBend(pts: Pt[], f: number, mid: Pt): Pt {
+  const a = at(pts, f - 0.015), b = at(pts, f + 0.015), p = at(pts, f);
+  const v: Pt = [p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2];
+  return Math.hypot(v[0], v[1]) < 0.35 ? outward(pts, f, mid) : unit(v);
+}
+
+/** Sector boundary ticks across the track and S1/S2... labels, for any outline drawn in a 0-100 box.
+ *  startLine: draw the first boundary (the start/finish line) too; plain: grey labels (when the track is
+ *  already colored by something else). */
+export function SectorMarks({ pts, bounds, startLine = true, plain = false }: {
+  pts: Pt[]; bounds: number[]; startLine?: boolean; plain?: boolean;
+}) {
+  const mid = centroid(pts);
+  return (
+    <g>
+      {bounds.map((b, k) => {
+        if (k === 0 && !startLine) return null;
+        const p = at(pts, b), o = outward(pts, b, mid);
+        return <line key={`t${k}`} x1={p[0] - o[0] * 4} y1={p[1] - o[1] * 4} x2={p[0] + o[0] * 4} y2={p[1] + o[1] * 4}
+          className={k === 0 ? s.tdStart : s.tdTick} />;
+      })}
+      {bounds.length > 1 && bounds.map((b, k) => {
+        const e = k + 1 < bounds.length ? bounds[k + 1] : 1;
+        const f = (b + e) / 2, p = at(pts, f), o = outward(pts, f, mid);
+        return (
+          <text key={`l${k}`} x={p[0] + o[0] * 8} y={p[1] + o[1] * 8 + 1.4} textAnchor="middle" className={s.tdSecLabel}
+            style={{ fill: plain ? "var(--muted)" : SECTOR_COLORS[k % SECTOR_COLORS.length] }}>S{k + 1}</text>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Where each turn's number badge goes: outside the bend if there's room, else the other side, a little further
+ *  out if needed; never on the track or on another badge. */
+function placeTurns(pts: Pt[], turns: TurnInfo[], mid: Pt) {
+  const TRACK = 6.8, BADGE = 7.4; // clearance from the track's centre line / between badge centres
+  const placed: Pt[] = [];
+  return turns.map((t) => {
+    const p = at(pts, t.at), o = outsideOfBend(pts, t.at, mid);
+    let good: Pt | null = null, fallback: [number, number, number] | null = null;
+    for (const side of [1, -1]) {
+      for (const dist of [7, 9, 11, 13]) {
+        const x = p[0] + side * o[0] * dist, y = p[1] + side * o[1] * dist;
+        const dt = Math.min(...pts.map((q) => Math.hypot(x - q[0], y - q[1])));
+        const db = Math.min(99, ...placed.map((q) => Math.hypot(x - q[0], y - q[1])));
+        if (dt >= TRACK && db >= BADGE && x > -9 && x < 109 && y > -9 && y < 109) { good = [x, y]; break; }
+        const score = Math.min(dt / TRACK, db / BADGE);
+        if (!fallback || score > fallback[2]) fallback = [x, y, score];
+      }
+      if (good) break;
+    }
+    const [x, y] = good ?? [fallback![0], fallback![1]];
+    placed.push([x, y]);
+    return { t, p, x, y };
+  });
+}
+
+/** Which turns fall in each sector, e.g. ["T1–T2", "T3–T5", "T6–T10"]. */
+export function turnsBySector(bounds: number[], turns: TurnInfo[]): string[] {
+  return bounds.map((b, k) => {
+    const e = k + 1 < bounds.length ? bounds[k + 1] : 1;
+    const inside = turns.filter((t) => t.at >= b && t.at < e).map((t) => t.n);
+    if (!inside.length) return "";
+    return inside.length === 1 ? `T${inside[0]}` : `T${inside[0]}–T${inside[inside.length - 1]}`;
+  });
+}
+
+/** The circuit with its sectors in color, sector boundaries, the start/finish line and numbered turns
+ *  (red = a turn with its own track-limit rule). */
+export function TrackDiagram({ map, bounds, turns, label }: {
+  map: string;
+  bounds: number[] | null | undefined;
+  turns?: TurnInfo[];
+  label: string;
+}) {
+  const N = 400;
+  const { ref, pts } = useOutline(map, N);
+  const secs = bounds && bounds.length ? bounds : [0];
+  const mid = pts ? centroid(pts) : null;
+  return (
+    <svg viewBox="-12 -12 124 124" className={s.tdSvg} role="img" aria-label={label}>
+      <path ref={ref} d={map} className={s.tdBase} />
+      {pts && secs.map((b, k) => {
+        const e = k + 1 < secs.length ? secs[k + 1] : 1;
+        const i0 = Math.round(b * N), i1 = Math.round(e * N);
+        const d = pts.slice(i0, i1 + 1).map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(2)},${p[1].toFixed(2)}`).join("");
+        return <path key={k} d={d} className={s.tdSeg} style={{ stroke: SECTOR_COLORS[k % SECTOR_COLORS.length] }} />;
+      })}
+      {pts && <SectorMarks pts={pts} bounds={secs} />}
+      {pts && mid && turns && placeTurns(pts, turns, mid).map(({ t, p, x, y }) => (
+        <g key={t.n} className={t.limit ? s.tdTurnLimit : s.tdTurn}>
+          <line x1={p[0]} y1={p[1]} x2={x} y2={y} className={s.tdLeader} />
+          <circle cx={x} cy={y} r={3.4} />
+          <text x={x} y={y + 1.25} textAnchor="middle">{t.n}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}

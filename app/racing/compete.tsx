@@ -1,10 +1,11 @@
 "use client";
 // app/racing/compete.tsx: read-only view of SimStats competitions (rules, countdown, standings, pool).
 
-import type { CSSProperties, ReactNode } from "react";
+import { useContext, type CSSProperties, type ReactNode } from "react";
 import s from "./racing.module.css";
-import type { Competition, Driver } from "./lib/types";
-import { Avatar, CarLabel, DriverName, TrackIcon } from "./visuals";
+import type { Competition, Driver, TrackAnalysis } from "./lib/types";
+import { Avatar, CarLabel, DriverName, TrackIcon, TrackMapsContext } from "./visuals";
+import { SECTOR_COLORS, TrackDiagram, turnsBySector } from "./trackdiagram";
 import { trackInfo } from "./lib/tracks";
 import { rigTzLabel, rigWhen } from "./lib/rigtime";
 
@@ -52,7 +53,9 @@ function nextDeadline(c: Competition, now: number): [number, string] | null {
   return next ? [next[0] as number, next[1]] : null;
 }
 
-export function CompeteView({ comps, drivers, now, onSchedule }: { comps: Competition[]; drivers: Driver[]; now: number; onSchedule?: () => void }) {
+export function CompeteView({ comps, drivers, now, onSchedule, analysis }: {
+  comps: Competition[]; drivers: Driver[]; now: number; onSchedule?: () => void; analysis?: Record<string, TrackAnalysis>;
+}) {
   if (!comps.length)
     return (
       <>
@@ -79,6 +82,7 @@ export function CompeteView({ comps, drivers, now, onSchedule }: { comps: Compet
             </aside>
           </div>
           <TrackCard c={c} />
+          <TrackLimitsCard c={c} bounds={analysis?.[c.track_key ?? ""]?.sector_bounds} />
         </div>
       ))}
     </>
@@ -329,6 +333,55 @@ function TrackCard({ c }: { c: Competition }) {
           {t.corners && <p className={`${s.small} ${s.muted}`}>{t.corners}</p>}
           <p className={s.tcText}><b>Where the time is.</b> {t.tips}</p>
           <p className={`${s.tcText} ${s.muted}`}>{t.history}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The track drawn from our own laps with its timing sectors and turn numbers, and iRacing's track-limit rules. */
+function TrackLimitsCard({ c, bounds }: { c: Competition; bounds: number[] | null | undefined }) {
+  const maps = useContext(TrackMapsContext);
+  const t = trackInfo(c.track_name, c.track_config);
+  const map = c.track_key ? maps[c.track_key] : undefined;
+  if (!t?.turnList || !map) return null;
+  const limits = t.turnList.filter((x) => x.limit);
+  const secs = bounds && bounds.length > 1 ? bounds : null;
+  const which = secs ? turnsBySector(secs, t.turnList) : [];
+  return (
+    <section className={`${s.card} ${s.tcCard}`}>
+      <h2 className={s.cardTitle}><span>Sectors &amp; track limits</span><span className={s.small}>iRacing&apos;s rules</span></h2>
+      <div className={s.tcGrid}>
+        <figure style={{ margin: 0 }}>
+          <TrackDiagram map={map} bounds={secs} turns={t.turnList} label={`${t.name} with its sectors and turn numbers`} />
+          <figcaption className={`${s.tlKey} ${s.muted}`}>
+            {secs?.map((b, k) => {
+              const e = k + 1 < secs.length ? secs[k + 1] : 1;
+              return (
+                <span key={k} style={{ "--c": SECTOR_COLORS[k % SECTOR_COLORS.length] } as CSSProperties}>
+                  <i />
+                  <b style={{ color: "var(--ink)" }}>S{k + 1}</b> {which[k] && `${which[k]} · `}
+                  <span className={s.num}>{Math.round(b * 100)}–{Math.round(e * 100)}%</span>
+                </span>
+              );
+            })}
+            <span>red number = its own track limit · dashed line = start/finish</span>
+          </figcaption>
+        </figure>
+        <div className={s.tcFacts}>
+          <p className={s.tcText}>{t.limitsRule}</p>
+          <ul className={s.tlList}>
+            {limits.map((x) => (
+              <li key={x.n}>
+                <span className={s.tlBadge}>{x.n}</span>
+                <span><b>Turn {x.n}.</b> {x.limit}</span>
+              </li>
+            ))}
+          </ul>
+          <p className={`${s.tcText} ${s.muted}`}>
+            A lap only stops counting when iRacing gives it an incident point (going 4 wheels off is a 1x). SimStats
+            reads that straight from iRacing, so the sim is the referee.
+          </p>
         </div>
       </div>
     </section>
