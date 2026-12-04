@@ -4,6 +4,7 @@
 
 import { randomBytes, randomUUID, timingSafeEqual } from "crypto";
 import { hashAll, hashDel, hashSet } from "./store";
+import { rigParts, rigToUnix } from "./rigtime";
 
 export const SLOT = 3600; // seconds
 const WINDOWS = "racing:sched:windows"; // id -> Window
@@ -16,8 +17,11 @@ export interface Booking { id: string; start: number; end: number; name: string;
 export type PublicBooking = Omit<Booking, "token" | "email" | "reminded_at">;
 const pub = ({ token: _t, email: _e, reminded_at: _r, ...rest }: Booking): PublicBooking => { void _t; void _e; void _r; return rest; };
 
-export const REMIND_BEFORE = 2 * 3600; // reminder email this long before a slot...
-const REMIND_MIN_NOTICE = 3 * 3600; // ...only for slots booked at least this far ahead (no reminder for "in an hour")
+export const REMIND_AT = "09:00"; // reminder emails go out at 9am (rig time) on the day of the slot...
+/** 9am on the rig's clock, on the day of this slot. */
+export const remindTime = (start: number) => rigToUnix(rigParts(start).date, REMIND_AT);
+// ...to everyone booked by then (book after 9 for later that day and the confirmation is the reminder). If a run is
+// missed, they still go out on the next one, until the slot starts.
 
 const parseAll = <T,>(h: Record<string, string>): T[] =>
   Object.values(h).flatMap((v) => { try { return [JSON.parse(v) as T]; } catch { return []; } });
@@ -89,8 +93,11 @@ export async function cancel(id: string, token: string | null, admin: boolean): 
  *  booking gets at most one, even if the timer fires twice. */
 export async function takeDueReminders(now = Date.now() / 1000): Promise<{ booking: PublicBooking; email: string; token: string; others: string[] }[]> {
   const all = parseAll<Booking>(await hashAll(BOOKINGS));
-  const due = all.filter((b) => b.email && b.token && !b.reminded_at && b.start > now && b.start - now <= REMIND_BEFORE
-    && b.start - b.created_at >= REMIND_MIN_NOTICE);
+  const due = all.filter((b) => {
+    if (!b.email || !b.token || b.reminded_at || b.start <= now) return false;
+    const at = remindTime(b.start);
+    return now >= at && b.created_at < at;
+  });
   const out = [];
   for (const b of due) {
     await hashSet(BOOKINGS, b.id, JSON.stringify({ ...b, reminded_at: now }));
