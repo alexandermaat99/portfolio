@@ -11,6 +11,7 @@ import s from "./racing.module.css";
 import st from "./stats.module.css";
 import type { Competition, Driver, RacingData, TrackAnalysis } from "./lib/types";
 import { SectorMarks } from "./trackdiagram";
+import { BrakingMap } from "./brakingmap";
 import { DriverName, TrackIcon } from "./visuals";
 
 const fmtLap = (t: number | null | undefined) => {
@@ -54,6 +55,8 @@ export function StatsView({ data, comps, now }: { data: RacingData; comps: Compe
         {comp && <span className={`${s.chip} ${s.chipGood}`}>{comp.name} track</span>}
       </div>
       <Compare key={`cmp-${trackKey}`} a={a} trackKey={trackKey} map={data.track_maps?.[trackKey]} driverOf={driverOf} />
+      <BrakingMap key={`brk-${trackKey}`} a={a} map={data.track_maps?.[trackKey]} trackName={combo?.track_name ?? ""}
+        layout={combo?.track_config ?? ""} driverOf={driverOf} />
       <div className={st.cols}>
         <Theoretical a={a} bests={combo?.standings ?? []} driverOf={driverOf} />
         <Progress key={`prog-${trackKey}`} a={a} driverOf={driverOf} comp={comp} now={now} />
