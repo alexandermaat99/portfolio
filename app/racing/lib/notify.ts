@@ -96,16 +96,17 @@ export async function confirmBooking(b: PublicBooking, email: string, token: str
   );
 }
 
-/** To the person booked, about 2 hours before their slot. */
+/** To the person booked, about 2 hours before their slot; the organiser gets a copy (without their cancel link). */
 export async function remindBooking(b: PublicBooking, email: string, token: string, others: string[] = []): Promise<void> {
   const cancelUrl = `${SITE}/racing/schedule?cancel=${encodeURIComponent(b.id)}&token=${encodeURIComponent(token)}`;
-  await send(
-    `Reminder: sim practice today at ${hm(b.start)}`,
+  const subject = `Reminder: sim practice today at ${hm(b.start)}`;
+  const text = (cancel: string) =>
     `Hey ${b.name}, quick reminder: you're on the sim today.\n\n${when(b.start)} – ${hm(b.end)}\n` +
-      (others.length ? `Also coming: ${others.join(", ")}\n` : "") +
-      `\nCan't make it? Cancel here so someone else can take it:\n${cancelUrl}\n\nSee you at the sim,\nAlex\n`,
-    undefined, email,
-  );
+    (others.length ? `Also coming: ${others.join(", ")}\n` : "") +
+    `\nCan't make it? Cancel here so someone else can take it:\n${cancel}\n\nSee you at the sim,\nAlex\n`;
+  await send(subject, text(cancelUrl), undefined, email);
+  await send(`Copy: ${subject} (to ${b.name})`,
+    `This reminder just went to ${b.name} <${email}>:\n\n---\n\n${text("(their own cancel link)")}`);
 }
 
 /** To the organiser when someone cancels their own slot. */
