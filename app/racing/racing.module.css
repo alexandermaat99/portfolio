@@ -252,6 +252,7 @@
 .badgeGold { background: var(--accent); border-color: var(--accent); color: #0a0a0a; }
 .badgeGood { background: var(--pb); border-color: var(--pb); color: #0a0a0a; }
 .badgeBad { border-color: var(--bad); color: var(--bad); }
+.badgeTag { border-color: var(--c, var(--line)); color: var(--ink); }   /* AI-written tags, in the driver's colour */
 .statGrid { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 16px; border-top: 1px solid var(--hair); border-left: 1px solid var(--hair); }
 .stat { padding: 9px 10px; min-width: 0; border-right: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
 .statV { font-size: 1.15rem; font-weight: 700; line-height: 1.1; white-space: nowrap; }
@@ -287,6 +288,15 @@
 .dlChev { width: 1.2em; text-align: center; font-family: var(--mono); color: var(--muted); }
 .profileDetail { padding: 2px 0 16px; }
 @media (max-width: 420px) { .dlPips { display: none; } }
+/* Phones: the name gets the full width, and the cup chip / laps / records go on a line under it (they overlapped) */
+@media (max-width: 600px) {
+  .dlRow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "av name chev" "av meta chev"; column-gap: 12px; row-gap: 4px; }
+  .dlRow > .avatar { grid-area: av; }
+  .dlName { grid-area: name; }
+  .dlMeta { grid-area: meta; flex-wrap: wrap; row-gap: 4px; white-space: normal; }
+  .dlPips { display: none; }
+  .dlChev { grid-area: chev; }
+}
 
 /* leaderboards fit their card: the name column takes whatever width is left
    (max-width:0 lets a 100%-wide cell shrink) and long names/cars get "…" */

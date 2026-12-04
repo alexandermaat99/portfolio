@@ -642,7 +642,7 @@ function DriversView({ data }: { data: NonNullable<RacingSnapshot["data"]> }) {
         <span className={s.muted}>{profiles.length + fresh.length}</span>
       </h2>
       <ul className={s.driverList}>
-        {profiles.map(({ driver, stats: st, badges, id, profile }) => {
+        {profiles.map(({ driver, stats: st, badges, id, profile, tags }) => {
           const isOpen = open === id;
           return (
             <li key={id} className={s.dlItem} style={colorVar(driver!.color)}>
@@ -670,8 +670,9 @@ function DriversView({ data }: { data: NonNullable<RacingSnapshot["data"]> }) {
                   <div className={s.profileSub}>
                     First lap {st.first_at ? fmtDay(st.first_at) : "—"} · last raced {st.last_at ? fmtDay(st.last_at) : "—"}
                   </div>
-                  {badges.length > 0 && (
+                  {(tags?.length || badges.length > 0) && (
                     <div className={s.badges}>
+                      {tags?.map((t) => <span key={`t-${t}`} className={`${s.badge} ${s.badgeTag}`}>{t}</span>)}
                       {badges.map((b) => (
                         <span key={b.key} className={`${s.badge} ${badgeClass[b.tier]}`}>{b.label}</span>
                       ))}

@@ -91,6 +91,7 @@ export interface DriverProfile {
   };
   badges: { key: string; label: string; tier: "record" | "gold" | "good" | "bad" | "plain" }[];
   profile?: string | null; // AI-written blurb
+  tags?: string[]; // AI-written tags (2-3), written with the blurb
 }
 
 export interface CompetitionRow {
