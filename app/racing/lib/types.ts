@@ -198,6 +198,14 @@ export interface TrackAnalysis {
     trace_car?: string;
     sectors?: (number | null)[]; // best clean time through each sector
     history: [number, number][]; // recent clean laps: [unix time, lap time], oldest first
+    inputs?: { // pedals and speed on their fastest clean lap with driving data (the braking map)
+      lap_time: number;
+      car: string;
+      throttle: (number | null)[]; // 0-100 at every 1% of the lap
+      brake: (number | null)[];
+      speed: (number | null)[]; // km/h
+      zones: { start: number; entry_kmh: number | null; min_pct: number | null; min_kmh: number | null; gear: number | null }[];
+    };
   }>;
 }
 

@@ -84,29 +84,49 @@ export function SectorMarks({ pts, bounds, startLine = true, plain = false }: {
   );
 }
 
-/** Where each turn's number badge goes: outside the bend if there's room, else the other side, a little further
- *  out if needed; never on the track or on another badge. */
-function placeTurns(pts: Pt[], turns: TurnInfo[], mid: Pt) {
-  const TRACK = 6.8, BADGE = 7.4; // clearance from the track's centre line / between badge centres
-  const placed: Pt[] = [];
-  return turns.map((t) => {
-    const p = at(pts, t.at), o = outsideOfBend(pts, t.at, mid);
+/** Whether a leader line from the track at lap fraction f out to a label passes over another part of the track. */
+function crossesTrack(pts: Pt[], f: number, from: Pt, to: Pt): boolean {
+  const n = pts.length - 1, home = Math.round(wrap(f) * n), skip = Math.ceil(n * 0.04);
+  for (let k = 1; k <= 12; k++) {
+    const t = k / 12, x = from[0] + (to[0] - from[0]) * t, y = from[1] + (to[1] - from[1]) * t;
+    for (let i = 0; i < n; i++) {
+      const di = Math.abs(i - home), near = Math.min(di, n - di) <= skip;
+      if (!near && Math.hypot(x - pts[i][0], y - pts[i][1]) < 3.2) return true;
+    }
+  }
+  return false;
+}
+
+/** Where labels go: just off the track at their spot (outside the bend if there's room, else the other side, a little
+ *  further out if needed), never on the track or on another label. Each item has a lap fraction and a radius. */
+export function placeLabels<T extends { at: number; r: number }>(pts: Pt[], items: T[], mid?: Pt) {
+  const m = mid ?? centroid(pts);
+  const placed: { x: number; y: number; r: number }[] = [];
+  return items.map((it) => {
+    const p = at(pts, it.at), o = outsideOfBend(pts, it.at, m);
+    const need = 3.4 + it.r;                            // (half the track's drawn width, plus the label)
     let good: Pt | null = null, fallback: [number, number, number] | null = null;
-    for (const side of [1, -1]) {
-      for (const dist of [7, 9, 11, 13]) {
-        const x = p[0] + side * o[0] * dist, y = p[1] + side * o[1] * dist;
+    for (const extra of [0.6, 2.6, 4.6, 6.6, 9, 12, 15]) {   // (close by on either side beats far out on one)
+      for (const side of [1, -1]) {
+        const dist = need + extra, x = p[0] + side * o[0] * dist, y = p[1] + side * o[1] * dist;
         const dt = Math.min(...pts.map((q) => Math.hypot(x - q[0], y - q[1])));
-        const db = Math.min(99, ...placed.map((q) => Math.hypot(x - q[0], y - q[1])));
-        if (dt >= TRACK && db >= BADGE && x > -9 && x < 109 && y > -9 && y < 109) { good = [x, y]; break; }
-        const score = Math.min(dt / TRACK, db / BADGE);
+        const db = Math.min(99, ...placed.map((q) => Math.hypot(x - q.x, y - q.y) - q.r - it.r + 0.6));
+        const crosses = crossesTrack(pts, it.at, p, [x, y]);
+        if (dt >= need && db >= 0.6 && !crosses && x > -14 && x < 114 && y > -14 && y < 114) { good = [x, y]; break; }
+        const score = Math.min(dt / need, (db + 1) / 1.6) - (crosses ? 1 : 0);
         if (!fallback || score > fallback[2]) fallback = [x, y, score];
       }
       if (good) break;
     }
     const [x, y] = good ?? [fallback![0], fallback![1]];
-    placed.push([x, y]);
-    return { t, p, x, y };
+    placed.push({ x, y, r: it.r });
+    return { ...it, x, y, px: p[0], py: p[1], ok: good != null };   // (ok false: no clear spot, it overlaps something)
   });
+}
+
+/** Where each turn's number badge goes (see placeLabels). */
+function placeTurns(pts: Pt[], turns: TurnInfo[], mid: Pt) {
+  return placeLabels(pts, turns.map((t) => ({ at: t.at, r: 3.4, t })), mid).map(({ t, x, y, px, py }) => ({ t, p: [px, py] as Pt, x, y }));
 }
 
 /** Which turns fall in each sector, e.g. ["T1–T2", "T3–T5", "T6–T10"]. */
