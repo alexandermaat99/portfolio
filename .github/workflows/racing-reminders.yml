@@ -1,5 +1,5 @@
-# Every 10 minutes, ask the site to send any sim-practice reminder emails that are due (~2 hours
-# before each booked slot). Runs on GitHub, so reminders don't depend on the sim PC or any home machine.
+# Every 10 minutes, ask the site to send any sim-practice reminder emails that are due (9am rig time on
+# the day of each booked slot). A backup: the Mac mini does the same every 10 minutes (GitHub's schedule skips runs).
 name: racing reminders
 on:
   schedule:

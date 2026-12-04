@@ -1,5 +1,5 @@
-// POST (with the PC's bearer token): send any booking reminders that are due (about 2 hours before
-// each slot). Called every 10 minutes by a GitHub Actions schedule (.github/workflows/racing-reminders.yml),
+// POST (with the PC's bearer token): send any booking reminders that are due (9am rig time on the day
+// of each slot). Called every 10 minutes by a GitHub Actions schedule (.github/workflows/racing-reminders.yml),
 // so reminders go out whether or not the sim PC is on.
 import { pcAuthorized } from "../../../../racing/lib/admin-auth";
 import { remindBooking } from "../../../../racing/lib/notify";

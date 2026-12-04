@@ -96,7 +96,7 @@ export async function confirmBooking(b: PublicBooking, email: string, token: str
   );
 }
 
-/** To the person booked, about 2 hours before their slot; the organiser gets a copy (without their cancel link). */
+/** To the person booked, at 9am on the day of their slot; the organiser gets a copy (without their cancel link). */
 export async function remindBooking(b: PublicBooking, email: string, token: string, others: string[] = []): Promise<void> {
   const cancelUrl = `${SITE}/racing/schedule?cancel=${encodeURIComponent(b.id)}&token=${encodeURIComponent(token)}`;
   const subject = `Reminder: sim practice today at ${hm(b.start)}`;
