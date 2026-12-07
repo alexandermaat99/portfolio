@@ -92,7 +92,7 @@ export default function ScheduleAdmin() {
                   </span>
                   <button className={a.linkBtn} disabled={busy}
                     onClick={() => confirm(inside.length ? `Close this window and cancel ${inside.length} booking(s)?` : "Close this window?")
-                      && run(() => post("/api/racing/admin/schedule", { action: "delete", id: w.id }))}>Close</button>
+                      && run(() => post("/api/racing/admin/schedule", { action: "delete", id: w.id, cancel_bookings: inside.length > 0 }))}>Close</button>
                 </div>
                 {inside.map((b) => (
                   <div key={b.id} className={a.row} style={{ paddingLeft: 16 }}>

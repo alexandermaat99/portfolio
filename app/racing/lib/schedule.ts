@@ -48,10 +48,14 @@ export async function addWindows(start: number, end: number, count = 1, stepDays
 }
 
 /** Close a window; bookings inside it are cancelled too (returns how many). */
-export async function deleteWindow(id: string): Promise<number> {
+/** Close a window. Bookings inside it are cancelled too, but only when asked (cancelBookings): otherwise it refuses,
+ *  so a window can't be closed with someone's booking quietly lost. */
+export async function deleteWindow(id: string, cancelBookings = false): Promise<number> {
   const w = parseAll<Window>(await hashAll(WINDOWS)).find((x) => x.id === id);
   if (!w) return 0;
   const inside = parseAll<Booking>(await hashAll(BOOKINGS)).filter((b) => b.start >= w.start && b.end <= w.end);
+  if (inside.length && !cancelBookings)
+    throw new Error(`That window has ${inside.length} booking(s) (${inside.map((b) => b.name).join(", ")}): cancel them first, or confirm`);
   await hashDel(BOOKINGS, ...inside.map((b) => b.id));
   await hashDel(SLOTS, ...inside.map((b) => String(b.start)));
   await hashDel(WINDOWS, id);
