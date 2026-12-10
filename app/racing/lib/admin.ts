@@ -59,6 +59,8 @@ export interface AdminDriver {
 export interface AdminSnapshot {
   updated_at: number;
   drivers: AdminDriver[];
+  // emails the sim PC couldn't send lately (failures() in simstats/competition.py)
+  email_failures?: { count: number; recent: { id: number; driver_id: number | null; kind: string; subject: string; error: string | null; created_at: number }[] };
   competitions: (CompFields & {
     id: number;
     archived: number | boolean;

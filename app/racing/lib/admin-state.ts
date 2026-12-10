@@ -23,6 +23,7 @@ export async function adminState() {
     last,
     synced_at: admin?.updated_at ?? null,
     pc_ready: !!admin, // the PC has sent its private copy (it runs the version that syncs)
+    email_failures: admin?.email_failures ?? null,
     tracks: withKnownTracks((data?.records ?? []).map((c) => ({ track_id: c.track_id, track_config: c.track_config, track_name: c.track_name }))),
     cars: [...new Set((data?.records ?? []).flatMap((c) => c.cars))],
   };

@@ -84,6 +84,16 @@ export default function AdminApp({ initial }: { initial: AdminState }) {
         <button className={a.linkBtn} onClick={logout}>Log out</button>
       </header>
       <main className={s.main}>
+        {st.email_failures && st.email_failures.count > 0 && (
+          <section className={s.card} style={{ borderColor: "var(--bad)", color: "var(--bad)" }}>
+            <b>{st.email_failures.count} email{st.email_failures.count === 1 ? "" : "s"} failed to send this week.</b>
+            <ul style={{ margin: "8px 0 0", paddingLeft: 18, color: "var(--ink)" }}>
+              {st.email_failures.recent.slice(0, 5).map((f) => (
+                <li key={f.id}>{f.subject} <span className={s.muted}>({(f.error ?? "").slice(0, 120)})</span></li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className={`${s.card} ${a.status}`}>
           <div>
             {st.pc_ready ? (
