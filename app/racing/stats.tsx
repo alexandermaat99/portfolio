@@ -22,6 +22,17 @@ const fmtLap = (t: number | null | undefined) => {
 const fmtGap = (t: number) => `${t > 0 ? "+" : t < 0 ? "−" : ""}${Math.abs(t).toFixed(3)}`;
 const nick = (d: Driver | undefined) => (d ? d.nickname || d.name : "?");
 
+// Two drivers with near-identical colours (two blues) can't be told apart on the map and the chart, so the second one
+// borrows the most different of a few stand-in colours for the comparison.
+const STAND_INS = ["#ff9f1c", "#f72585", "#ffd23f", "#ececE6", "#22c06e"];
+const rgbOf = (hex: string) => { const h = hex.replace("#", ""); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) || 0); };
+const colourGap = (a: string, b: string) => { const x = rgbOf(a), y = rgbOf(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+function contrasting(a: Driver | undefined, b: Driver | undefined): Driver | undefined {
+  if (!a?.color || !b?.color || colourGap(a.color, b.color) >= 120) return b;
+  const color = [...STAND_INS].sort((x, y) => colourGap(y, a.color) - colourGap(x, a.color))[0];
+  return { ...b, color };
+}
+
 /** Time at a lap fraction from a 101-point trace (linear between the 1% points). */
 function timeAt(trace: number[], pct: number): number {
   const x = Math.max(0, Math.min(1, pct)) * (trace.length - 1);
@@ -86,7 +97,7 @@ function Compare({ a, trackKey, map, driverOf }: {
   const idA = pick[0] != null && ids.includes(pick[0]) ? pick[0] : ids[0];
   const idB = pick[1] != null && ids.includes(pick[1]) && pick[1] !== idA ? pick[1] : ids.find((i) => i !== idA)!;
   const A = withTrace.find((d) => d.id === idA)!.trace, B = withTrace.find((d) => d.id === idB)!.trace;
-  const dA = driverOf(idA), dB = driverOf(idB);
+  const dA = driverOf(idA), dB = contrasting(driverOf(idA), driverOf(idB));
   const lapA = A[A.length - 1], lapB = B[B.length - 1];
   // lead[i] > 0: A is ahead of B at that point of the lap (B has taken longer to get there).
   const lead = A.map((t, i) => B[i] - t);
@@ -107,7 +118,7 @@ function Compare({ a, trackKey, map, driverOf }: {
       <div className={st.vs}>
         <DriverSelect value={idA} ids={ids} driverOf={driverOf} onChange={(v) => select(0, v)} lap={lapA} />
         <span className={st.vsWord}>vs</span>
-        <DriverSelect value={idB} ids={ids} driverOf={driverOf} onChange={(v) => select(1, v)} lap={lapB} />
+        <DriverSelect value={idB} ids={ids} driverOf={(id) => (id === idB ? dB : driverOf(id))} onChange={(v) => select(1, v)} lap={lapB} />
       </div>
       <p className={st.headline}>
         <b>{nick(faster)}</b> is <b className={s.num}>{Math.abs(lapA - lapB).toFixed(3)}s</b> faster
