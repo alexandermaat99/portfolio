@@ -106,6 +106,7 @@ export interface CompetitionRow {
   practice_seconds_used: number;
   practice_over: boolean;
   tie?: boolean; // shares its position: both get another shot
+  locked?: boolean; // race night: leads, but the time stays hidden until the last driver is done
   extra_shots?: number;
   attack_laps_limit?: number | null; // this driver's shots (incl. extra ones)
   rookie?: boolean; // first time on the sim: gets the practice bonus
