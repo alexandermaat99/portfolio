@@ -317,6 +317,12 @@ function CompCard({ c, drivers, busy, send, pcReady, onEdit }: {
                     <button className={a.linkBtn} disabled={busy}
                       onClick={() => send({ type: "comp.entrant", comp, driver: refOf(d.key), extra_shots: e.extra_shots + 1 })}>+</button>
                   </span>
+                  <button className={`${a.pill} ${e.early_attack ? a.pillOn : ""}`} disabled={busy || (e.early_attack && e.shots_used > 0)}
+                    title="Can't make race night: their hot laps start now (practice ends), sealed until their turn in the order"
+                    onClick={() => (e.early_attack || confirm(`Start ${d.nickname || d.name}'s hot laps now? Their practice ends, and their 3 shots count from their next lap. Their times stay sealed until their turn on race night.`))
+                      && send({ type: "comp.entrant", comp, driver: refOf(d.key), early_attack: !e.early_attack })}>
+                    {e.early_attack ? (e.shots_used > 0 ? `hot laps: ${e.shots_used} done` : "hot laps on") : "hot laps now"}
+                  </button>
                 </span>
               )}
             </li>

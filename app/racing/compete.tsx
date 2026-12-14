@@ -274,7 +274,7 @@ function CompCard({ c, drivers, now }: { c: Competition; drivers: Driver[]; now:
                   </td>
                   {attack ? (
                     <>
-                      <td className={s.best}>{fmtLap(r.best)}</td>
+                      <td className={s.best}>{r.locked ? <span title="Leading: the time unlocks when the last driver is done">🔒 locked</span> : fmtLap(r.best)}</td>
                       <td className={`${s.muted} ${s.hideSm}`}>{r.gap == null ? "" : r.gap === 0 ? "—" : `+${r.gap.toFixed(3)}`}</td>
                       <td className={s.muted}>
                         {r.attack_laps_used}

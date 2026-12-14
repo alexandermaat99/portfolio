@@ -41,7 +41,7 @@ export type OpInput =
   | { type: "driver.add"; name: string; nickname: string; beginner: boolean; email?: string }
   | { type: "driver.edit"; driver: Ref; name?: string; nickname?: string; beginner?: boolean; email?: string; archived?: boolean }
   | { type: "comp.save"; comp?: Ref; fields: Partial<CompFields> }
-  | { type: "comp.entrant"; comp: Ref; driver: Ref; entered?: boolean; paid?: boolean; extra_shots?: number }
+  | { type: "comp.entrant"; comp: Ref; driver: Ref; entered?: boolean; paid?: boolean; extra_shots?: number; early_attack?: boolean }
   | { type: "comp.archive"; comp: Ref };
 export type AdminOp = OpInput & { id: string; at: number };
 
@@ -65,7 +65,7 @@ export interface AdminSnapshot {
     id: number;
     archived: number | boolean;
     phase: string;
-    entrants: { driver_id: number; paid: boolean; extra_shots: number }[];
+    entrants: { driver_id: number; paid: boolean; extra_shots: number; early_attack?: boolean; attack_laps_used?: number }[];
   })[];
 }
 export interface QueueResult {
@@ -91,6 +91,8 @@ export interface ViewEntrant {
   driver: string; // driver key
   paid: boolean;
   extra_shots: number;
+  early_attack: boolean; // hot laps switched on early (can't make race night)
+  shots_used: number;
 }
 export interface ViewComp {
   key: string;
@@ -129,7 +131,7 @@ export function fallbackAdmin(data: RacingData | null): AdminSnapshot | null {
       ...Object.fromEntries(COMP_FIELDS.filter((k) => k in c).map((k) => [k, (c as unknown as Record<string, unknown>)[k]])),
       payout: c.payouts.map((p) => p.percent).join("/") || "100",
       id: c.id, archived: 0, phase: c.phase,
-      entrants: c.standings.map((r) => ({ driver_id: r.driver_id, paid: false, extra_shots: r.extra_shots ?? 0 })),
+      entrants: c.standings.map((r) => ({ driver_id: r.driver_id, paid: false, extra_shots: r.extra_shots ?? 0, early_attack: false, attack_laps_used: 0 })),
     })),
   };
 }
@@ -149,7 +151,8 @@ export function buildView(admin: AdminSnapshot | null, ops: AdminOp[]): AdminVie
     for (const k of COMP_FIELDS) (fields as Record<string, unknown>)[k] = c[k];
     comps.set(`id:${c.id}`, {
       key: `id:${c.id}`, id: c.id, fields, pending: false,
-      entrants: c.entrants.map((e) => ({ driver: `id:${e.driver_id}`, paid: !!e.paid, extra_shots: e.extra_shots ?? 0 })),
+      entrants: c.entrants.map((e) => ({ driver: `id:${e.driver_id}`, paid: !!e.paid, extra_shots: e.extra_shots ?? 0,
+        early_attack: !!e.early_attack, shots_used: e.attack_laps_used ?? 0 })),
     });
   }
   for (const op of [...ops].sort((a, b) => a.at - b.at)) {
@@ -184,8 +187,9 @@ export function buildView(admin: AdminSnapshot | null, ops: AdminOp[]): AdminVie
       if (op.entered === false) {
         if (i >= 0) c.entrants.splice(i, 1);
       } else {
-        const e = i >= 0 ? c.entrants[i] : { driver: dk, paid: false, extra_shots: 0 };
+        const e = i >= 0 ? c.entrants[i] : { driver: dk, paid: false, extra_shots: 0, early_attack: false, shots_used: 0 };
         if (op.paid !== undefined) e.paid = op.paid;
+        if (op.early_attack !== undefined) e.early_attack = op.early_attack;
         if (op.extra_shots !== undefined) e.extra_shots = Math.max(0, op.extra_shots);
         if (i < 0) c.entrants.push(e);
       }
@@ -301,6 +305,7 @@ export function describeOp(op: AdminOp, view: AdminView): string {
     case "comp.entrant":
       if (op.entered === false) return `Remove ${dn(op.driver)} from ${cn(op.comp)}`;
       if (op.extra_shots !== undefined) return `${dn(op.driver)}: ${op.extra_shots} extra shot(s) in ${cn(op.comp)}`;
+      if (op.early_attack !== undefined) return `${dn(op.driver)}: hot laps ${op.early_attack ? "on now (early)" : "back to race night"} in ${cn(op.comp)}`;
       if (op.paid !== undefined) return `${dn(op.driver)} ${op.paid ? "paid" : "not paid"} in ${cn(op.comp)}`;
       return `Enter ${dn(op.driver)} in ${cn(op.comp)}`;
     case "comp.archive":
@@ -348,9 +353,9 @@ export function validateOp(o: unknown): OpInput | null {
       return { type: "comp.save", comp: op.comp as Ref | undefined, fields: fields as Partial<CompFields> };
     }
     case "comp.entrant":
-      return isRef(op.comp) && isRef(op.driver) && optBool(op.entered) && optBool(op.paid) &&
+      return isRef(op.comp) && isRef(op.driver) && optBool(op.entered) && optBool(op.paid) && optBool(op.early_attack) &&
         (op.extra_shots === undefined || (Number.isInteger(op.extra_shots) && (op.extra_shots as number) >= 0 && (op.extra_shots as number) < 20))
-        ? { type: "comp.entrant", comp: op.comp, driver: op.driver, entered: op.entered as boolean | undefined, paid: op.paid as boolean | undefined, extra_shots: op.extra_shots as number | undefined }
+        ? { type: "comp.entrant", comp: op.comp, driver: op.driver, entered: op.entered as boolean | undefined, paid: op.paid as boolean | undefined, extra_shots: op.extra_shots as number | undefined, early_attack: op.early_attack as boolean | undefined }
         : null;
     case "comp.archive":
       return isRef(op.comp) ? { type: "comp.archive", comp: op.comp } : null;
