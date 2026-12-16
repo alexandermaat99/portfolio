@@ -13,6 +13,15 @@ interface Win { id: string; start: number; end: number }
 interface Booking { id: string; start: number; end: number; name: string; driver_id: number | null }
 interface Sched { windows: Win[]; bookings: Booking[]; admin?: boolean }
 interface Guest { name: string; email: string }
+/** A competition's hot lap: shown on the schedule as race time (not bookable). */
+interface Race { start: number; end: number; name: string }
+
+/** Upcoming hot laps of the competitions (the time attack is race time, so practice can't be booked over it). */
+function racesOf(comps: Competition[], now: number): Race[] {
+  return comps.filter((x) => !(x as { archived?: unknown }).archived && x.attack_start && x.attack_end && x.attack_end > now)
+    .map((x) => ({ start: x.attack_start as number, end: x.attack_end as number, name: x.name }))
+    .sort((a, z) => a.start - z.start);
+}
 
 const MINE = "racingBookings"; // localStorage: booking id -> cancel token
 const SLOT = 3600;
@@ -150,6 +159,7 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
 
   if (!sched) return <div className={`${s.card} ${s.empty}`}>Loading the schedule…</div>;
   const now = Date.now() / 1000;
+  const races = racesOf(comps, now);
   // Windows -> hourly slots, grouped by day.
   const days = new Map<string, { start: number; bookings: Booking[] }[]>();
   for (const w of sched.windows) {
@@ -160,6 +170,11 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
       days.get(k)!.push({ start: t, bookings: sched.bookings.filter((b) => b.start === t) });
     }
   }
+  // Race days show up even when no practice is open that day.
+  const raceDays = new Map<string, Race[]>();
+  for (const r of races) raceDays.set(day(r.start), [...(raceDays.get(day(r.start)) ?? []), r]);
+  const firstAt = (label: string) => Math.min(days.get(label)?.[0]?.start ?? Infinity, raceDays.get(label)?.[0]?.start ?? Infinity);
+  const dayLabels = [...new Set([...days.keys(), ...raceDays.keys()])].sort((a, z) => firstAt(a) - firstAt(z));
   // A booking made under a typed name (or before a new driver reached the PC) has no driver id:
   // match it to the driver by nickname or name so it still gets their color.
   const lower = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
@@ -180,18 +195,27 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
       </div>
       {err && <div className={`${s.card} ${c.err}`}>{err}</div>}
       {note && <div className={`${s.card} ${c.note}`}>{note} <button className={c.link} onClick={() => setNote(null)}>OK</button></div>}
-      {days.size > 0 && view === "calendar" ? (
-        <WeekGrid sched={sched} now={now} weekOffset={weekOffset} setWeekOffset={setWeekOffset} mine={mine}
+      {dayLabels.length > 0 && view === "calendar" ? (
+        <WeekGrid sched={sched} races={races} now={now} weekOffset={weekOffset} setWeekOffset={setWeekOffset} mine={mine}
           picking={picking} setPicking={(t) => { setPicking(t); setErr(null); }} bookForm={bookForm}
           cancelBtn={cancelBtn} colorOf={driverColor} />
-      ) : !days.size ? (
+      ) : !dayLabels.length ? (
         <div className={`${s.card} ${s.empty}`}>No practice times open right now. Check back soon.</div>
       ) : (
-        [...days.entries()].map(([label, slots]) => (
+        dayLabels.map((label) => { const slots = days.get(label) ?? []; return (
           <section key={label} className={s.card}>
             <h2 className={s.cardTitle}><span>{label}</span><span className={s.small}>{slots.reduce((n, x) => n + x.bookings.length, 0)} booked</span></h2>
             <ul className={c.slots}>
-              {slots.map(({ start, bookings }) => {
+              {[...slots.map((x) => ({ at: x.start, slot: x })), ...(raceDays.get(label) ?? []).map((r) => ({ at: r.start, race: r }))]
+                .sort((a, z) => a.at - z.at).map((row) => {
+                if ("race" in row && row.race) return (
+                  <li key={`race-${row.at}`} className={`${c.slot} ${c.raceRow}`}>
+                    <span className={`${c.time} ${s.num}`}>{time(row.race.start)}–{time(row.race.end)}</span>
+                    <span className={c.raceTag}>Race</span>
+                    <span><b>{row.race.name}</b> <span className={s.muted}>hot lap · no practice bookings</span></span>
+                  </li>
+                );
+                const { start, bookings } = (row as { slot: { start: number; bookings: Booking[] } }).slot;
                 const isMine = bookings.some((b) => mine[b.id]);
                 return (
                   <li key={start} className={`${c.slot} ${bookings.length ? c.taken : c.free} ${isMine ? c.mine : ""}`}>
@@ -212,7 +236,7 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
               })}
             </ul>
           </section>
-        ))
+        ); })
       )}
     </>
   );
@@ -220,8 +244,8 @@ export function ScheduleView({ drivers, comps = [] }: { drivers: Driver[]; comps
 
 // -- the week grid --------------------------------------------------------------------------
 
-function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPicking, bookForm, cancelBtn, colorOf }: {
-  sched: Sched; now: number; weekOffset: number; setWeekOffset: (n: number) => void; mine: Record<string, string>;
+function WeekGrid({ sched, races, now, weekOffset, setWeekOffset, mine, picking, setPicking, bookForm, cancelBtn, colorOf }: {
+  sched: Sched; races: Race[]; now: number; weekOffset: number; setWeekOffset: (n: number) => void; mine: Record<string, string>;
   picking: number | null; setPicking: (t: number | null) => void; bookForm: (start: number) => React.ReactNode;
   cancelBtn: (b: Booking, label?: string) => React.ReactNode; colorOf: (b: Booking) => string | undefined;
 }) {
@@ -238,6 +262,16 @@ function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPic
       openDates.add(base);
     }
   }
+  // Race hours (a competition's hot lap), keyed the same way: shown as race time, never bookable.
+  const raceCells = new Map<string, { race: Race; first: boolean }>();
+  for (const r of races) {
+    const base = rigParts(r.start).date;
+    for (let t = r.start - (r.start % SLOT); t < r.end; t += SLOT) { // (the rig's timezone is whole hours off UTC)
+      const p = rigParts(t);
+      raceCells.set(`${base}|${p.date === base ? p.hour : p.hour + 24}`, { race: r, first: t <= r.start });
+    }
+    openDates.add(base);
+  }
   const mondayOf = (date: string) => addDays(date, -rigParts(rigToUnix(date, "12:00")).weekday);
   const weeks = [...new Set([...openDates].map(mondayOf))].sort();
   const thisWeek = mondayOf(rigParts(now).date);
@@ -245,7 +279,7 @@ function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPic
   const idx = Math.min(weeks.length - 1, Math.max(0, firstIdx + weekOffset));
   const monday = weeks[idx];
   const dates = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const hours = [...cells.keys()].filter((k) => dates.includes(k.split("|")[0])).map((k) => Number(k.split("|")[1]));
+  const hours = [...cells.keys(), ...raceCells.keys()].filter((k) => dates.includes(k.split("|")[0])).map((k) => Number(k.split("|")[1]));
   const lo = Math.min(...hours), hi = Math.max(...hours);
   const rows = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
   const byStart = new Map<number, Booking[]>();
@@ -278,6 +312,12 @@ function WeekGrid({ sched, now, weekOffset, setWeekOffset, mine, picking, setPic
             <div key={h} className={c.rowContents}>
               <div className={`${c.hourLabel} ${s.num}`}>{hourLabel(h)}</div>
               {dates.map((d) => {
+                const rc = raceCells.get(`${d}|${h}`);
+                if (rc) return (
+                  <div key={d} className={`${c.cell} ${c.cellRace}`} title={`${rc.race.name} hot lap · ${time(rc.race.start)}–${time(rc.race.end)}`}>
+                    <span className={c.cellRaceName}>{rc.first ? "Race" : ""}</span>
+                  </div>
+                );
                 const t = cells.get(`${d}|${h}`);
                 if (t == null) return <div key={d} className={c.closed} />;
                 const bs = byStart.get(t) ?? [];
