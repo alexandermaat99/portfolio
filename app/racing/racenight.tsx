@@ -47,7 +47,7 @@ export function RaceNightCard({ rn, drivers, live, isLive }: {
       <h2 className={s.cardTitle}>
         <span>Race night</span>
         <span className={r.state}>
-          {running ? <><span className={`${s.dot} ${s.dotLive}`} /> Live</> : rn.final ? "Final" : "Hot lap closed"}
+          {running ? <><span className={`${s.dot} ${s.dotLive}`} /> Live</> : rn.final ? "Final" : rn.phase === "paused" ? "⏸ Paused" : "Hot lap closed"}
         </span>
       </h2>
 

@@ -14,6 +14,7 @@ const PHASE_LABEL: Record<Competition["phase"], string> = {
   practice: "Practice",
   between: "Practice closed",
   attack: "Hot lap",
+  paused: "Hot lap paused",
   finished: "Finished",
 };
 
@@ -30,6 +31,8 @@ const limit = (laps: number | null, mins: number | null) =>
 
 // The phase as of right now (the snapshot can be minutes old).
 export function phaseNow(c: Competition, now: number): Competition["phase"] {
+  // The organiser paused it at the rig (the schedule can't know that).
+  if (c.phase === "paused" && c.attack_end && now < c.attack_end) return "paused";
   if (c.practice_start && c.practice_end && c.practice_start <= now && now < c.practice_end) return "practice";
   if (!c.attack_start || !c.attack_end) return "upcoming"; // dates to be decided
   if (c.attack_start <= now && now < c.attack_end) return "attack";
@@ -163,7 +166,7 @@ function Rules({ c, plain = false }: { c?: Competition; plain?: boolean }) {
 function CompCard({ c, drivers, now }: { c: Competition; drivers: Driver[]; now: number }) {
   const phase = phaseNow(c, now);
   const next = nextDeadline(c, now);
-  const attack = phase === "attack" || phase === "finished";
+  const attack = phase === "attack" || phase === "paused" || phase === "finished";
   const driverOf = (id: number) => drivers.find((d) => d.id === id);
   return (
     <section className={s.card}>
