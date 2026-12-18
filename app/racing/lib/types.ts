@@ -58,6 +58,7 @@ export interface Lap {
   pit: number;
   reset: number;
   partial: number;
+  black_flag?: number; // iRacing black-flagged the car on this lap (a cut): never clean
   clean: number;
 }
 

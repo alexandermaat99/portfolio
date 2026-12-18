@@ -560,7 +560,7 @@ function LapList({
               <BrandLogo car={lap.car_name} />
               {lap.car_name}
               {lap.incidents > 0 && <span className={`${s.chip} ${s.chipBad}`}>{lap.incidents}x</span>}
-              {lap.off_track > 0 && !lap.incidents && <span className={`${s.chip} ${s.chipBad}`}>off track</span>}
+              {!!lap.black_flag && <span className={`${s.chip} ${s.chipBad}`}>black flag</span>}
               {lap.pit > 0 && <span className={s.chip}>pit</span>}
               {lap.reset > 0 && !lap.pit && <span className={s.chip}>out lap</span>}
             </span>

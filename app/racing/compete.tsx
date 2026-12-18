@@ -132,7 +132,11 @@ function Rules({ c, plain = false }: { c?: Competition; plain?: boolean }) {
       <b>Hot lap{c ? span(c.attack_start, c.attack_end) : " week (or one night together)"}:</b> each time you get in, {lead}{" "}
       {warmups || !c ? "are" : "is"} free. Then <b>{shots}</b>; your best clean one counts.
     </>,
-    <>An incident or off-track still uses up the shot.</>,
+    <>
+      <b>Clean means iRacing counts it:</b> no incident points (all 4 wheels off is 1x, a spin 2x, contact 4x) and
+      no black flag of any kind (a penalty or a cut-the-track warning). Kerbs are fine. Pit road, a reset or a tow
+      voids it too. A voided lap still uses up the shot.
+    </>,
     <>Tied? No tie-break: both get another shot.</>,
     <>Shoes off in the house. Shoes on the sim are optional.</>,
   );
@@ -379,8 +383,8 @@ function TrackLimitsCard({ c, bounds }: { c: Competition; bounds: number[] | nul
             ))}
           </ul>
           <p className={`${s.tcText} ${s.muted}`}>
-            A lap only stops counting when iRacing gives it an incident point (going 4 wheels off is a 1x). SimStats
-            reads that straight from iRacing, so the sim is the referee.
+            A lap stops counting when iRacing gives it an incident point (going 4 wheels off is a 1x) or shows a black
+            flag for cutting. SimStats reads both straight from iRacing, so the sim is the referee.
           </p>
         </div>
       </div>
