@@ -143,12 +143,29 @@ export interface Competition {
   standings: CompetitionRow[];
 }
 
+// Race night (SimStats hotlaps.py, published only while the hot lap is open and for a day after): the board as
+// the TV shows it, with the leader's time locked (best null) and early runners sealed until their turn.
+export interface RaceNight {
+  competition_id: number;
+  name: string;
+  track: string;
+  phase: "attack" | "finished";
+  final: boolean;
+  current: number | null; // first in the queue
+  ends_at: number | null;
+  leaderboard: { driver_id: number; pos: number | null; best: number | null; locked: boolean; shots_used: number;
+    shots: number | null; early: boolean; dnf?: boolean }[];
+  order: { driver_id: number; status: "driving" | "next" | "waiting" | "done" | "removed"; sealed: boolean; early: boolean;
+    shots_used: number; shots: number | null }[];
+}
+
 export interface RacingData {
   updated_at: number;
   local_url: string | null; // the full app on the home network
   track_maps?: Record<string, string>; // track key -> SVG path of the outline (0-100 box)
   driver_stats?: DriverProfile[];
   competitions?: Competition[];
+  racenight?: RaceNight | null;
   analysis?: Record<string, TrackAnalysis>;
   cars?: CarStat[]; // per-car stats for the Cars tab
   recaps?: { stint: number; driver_id: number; session_id: number; track_id: number; track_config: string; created_at: number; text: string }[]; // AI session recaps // track key -> per-driver traces, sectors, history
