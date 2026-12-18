@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import s from "./racing.module.css";
 import { LAP_GUSTS, startDotField, type DotField } from "./dots";
 import { CompeteView } from "./compete";
+import { RaceNightCard } from "./racenight";
 import { StatsView } from "./stats";
 import { CarsView } from "./cars";
 import { ScheduleView } from "./schedule";
@@ -238,7 +239,10 @@ export default function RacingApp({ initial, initialTab = "live" }: { initial: R
         ) : tab === "schedule" ? (
           <ScheduleView drivers={data.drivers} comps={comps} />
         ) : tab === "compete" ? (
-          <CompeteView comps={comps} drivers={data.drivers} now={snap.now} analysis={data.analysis} onSchedule={() => { setTab("schedule"); window.scrollTo(0, 0); }} />
+          <>
+            {data.racenight && <RaceNightCard rn={data.racenight} drivers={data.drivers} live={snap.live} isLive={isLive} />}
+            <CompeteView comps={comps} drivers={data.drivers} now={snap.now} analysis={data.analysis} onSchedule={() => { setTab("schedule"); window.scrollTo(0, 0); }} />
+          </>
         ) : (
           <StatsView data={data} comps={comps} now={snap.now} />
         )}
