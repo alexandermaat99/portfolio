@@ -123,7 +123,7 @@ export interface Competition {
   track_name: string;
   track_key: string;
   cars: string[];
-  phase: "upcoming" | "practice" | "between" | "attack" | "finished";
+  phase: "upcoming" | "practice" | "between" | "attack" | "paused" | "finished";
   practice_start: number | null;
   practice_end: number | null;
   practice_laps: number | null;
@@ -149,7 +149,7 @@ export interface RaceNight {
   competition_id: number;
   name: string;
   track: string;
-  phase: "attack" | "finished";
+  phase: "attack" | "paused" | "finished";
   final: boolean;
   current: number | null; // first in the queue
   ends_at: number | null;
