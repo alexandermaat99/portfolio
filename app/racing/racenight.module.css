@@ -1,47 +1,74 @@
-/* Race night card (racenight.tsx): phone first. */
-.card { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
-.state { display: inline-flex; align-items: center; gap: 7px; color: var(--accent); }
-.label { display: block; font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+/* Race night (racenight.tsx): the same look as the SimStats Race night page at the rig (static/style.css .rn-*). */
+.rn { margin-bottom: 16px; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin: 4px 0 16px; }
+.kicker { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.title { margin: 4px 0 0; font-size: clamp(1.8rem, 4vw, 3rem); letter-spacing: -0.02em; line-height: 1.1; }
+.chip { display: inline-block; font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 4px 8px; border-radius: 3px; border: 1px solid var(--line); white-space: nowrap; }
+.chipNight { background: var(--accent); border-color: var(--accent); color: #0a0a0a; }
+.chipBad { background: var(--bad); border-color: var(--bad); color: #fff; }
+.chipRecord { background: var(--record); border-color: var(--record); color: #fff; }
 
-.nowRow { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; margin-bottom: 14px; }
-.now, .next { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-width: 0; }
-.now { border-left: 3px solid var(--c); }
-.who { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.whoText { display: flex; flex-direction: column; min-width: 0; font-size: 0.82rem; }
-.whoText b { font-size: 1.05rem; }
-
-.winner { display: flex; align-items: center; gap: 14px; padding: 14px; margin-bottom: 14px; border-radius: 6px;
-  background: color-mix(in srgb, var(--c) 14%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--c) 50%, var(--line)); }
-.winnerText { flex: 1; min-width: 0; }
-.winnerTime { font-size: 1.5rem; font-weight: 700; }
+.grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) { .grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; } }
+.grid :global(section) { margin-bottom: 0; }
+.side { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.sub { font-size: 0.62rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
 
 .board { list-style: none; margin: 0; padding: 0; }
-.row { display: grid; grid-template-columns: 26px 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
-  padding: 10px 4px; border-bottom: 1px solid var(--hair); }
-.row:last-child { border-bottom: 0; }
+.row { position: relative; display: grid; grid-template-columns: 44px auto 1fr auto auto; align-items: center; gap: 14px;
+  padding: 12px 10px; border-top: 1px solid var(--hair); }
+.row:first-child { border-top: 0; }
+.row::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 2px; background: var(--c); }
+.pos { font-size: 1.5rem; font-weight: 700; text-align: right; color: var(--muted); }
 .p1 .pos { color: var(--accent); }
-.driving { background: color-mix(in srgb, var(--c) 10%, transparent); }
-.pos { font-weight: 700; text-align: center; color: var(--muted); }
-.name { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tag { font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
-  border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; white-space: nowrap; }
-.time { font-weight: 700; text-align: right; min-width: 78px; }
-.lock { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
-.shots { display: inline-flex; gap: 3px; }
-.shots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--muted); display: inline-block; }
-.shots i.shotUsed { background: var(--ink); border-color: var(--ink); }
-.empty { color: var(--muted); text-align: center; padding: 18px 8px; font-family: var(--mono); font-size: 0.74rem; }
+.name { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; }
+.name > span:first-child > span:first-child { font-size: 1.25rem; font-weight: 700; }
+.tag { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 3px; border: 1px solid var(--line);
+  font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.shots { font-size: 0.8rem; color: var(--muted); }
+.time { font-size: 1.6rem; font-weight: 700; min-width: 7ch; text-align: right; }
+.locked { background: linear-gradient(90deg, rgba(143, 114, 255, 0.16), rgba(143, 114, 255, 0.04)); }
+.lock { color: var(--record); letter-spacing: 0.08em; font-size: 1.2rem; white-space: nowrap; }
+.locked .lock span { background: linear-gradient(90deg, #8f72ff 20%, #fff 50%, #8f72ff 80%); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.4s linear infinite; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.empty { padding: 24px 8px; color: var(--muted); }
 
-.queue { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; background: var(--panel2); border: 1px solid var(--line);
-  border-radius: 999px; padding: 3px 10px 3px 4px; }
-.note { margin: 12px 0 0; font-size: 0.74rem; color: var(--muted); }
+.now { text-align: center; }
+.nowLabel { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.nowWho { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 10px 0; text-align: left; }
+.nowWho > span:last-child > span:first-child { font-size: 1.8rem; font-weight: 400; }
+.nowShot { font-size: 1.3rem; font-weight: 700; color: var(--accent); letter-spacing: 0.06em; animation: pulse 1.6s ease-in-out infinite; }
+.nowBig { font-size: 2rem; font-weight: 700; color: var(--record); }
+@keyframes pulse { 50% { opacity: 0.55; } }
+.progress { height: 8px; margin-top: 14px; border-radius: 4px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.progress span { display: block; height: 100%; width: 0; background: var(--accent); }
+.progressOn span { width: 100%; opacity: 0.35; animation: pulse 1.6s ease-in-out infinite; }
 
-@media (max-width: 420px) {
-  .nowRow { grid-template-columns: 1fr; }
-  .row { grid-template-columns: 22px 28px minmax(0, 1fr) auto; }
-  .shots { display: none; }
+.order { list-style: none; margin: 0; padding: 0; }
+.o { display: grid; grid-template-columns: 22px auto 1fr auto; align-items: center; gap: 10px; padding: 8px 6px; border-top: 1px solid var(--hair); }
+.o:first-child { border-top: 0; }
+.oN { color: var(--muted); text-align: right; }
+.oName { display: flex; align-items: center; min-width: 0; }
+.oSt { font-size: 0.8rem; color: var(--muted); }
+.driving { background: rgba(255, 79, 0, 0.12); box-shadow: inset 3px 0 0 var(--accent); border-radius: 4px; }
+.next .oSt { color: var(--accent); }
+.done, .removed { opacity: 0.45; }
+.removed .oName { text-decoration: line-through; }
+
+@media (max-width: 640px) {
+  .head { flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+  .boardCard h2 { flex-wrap: wrap; row-gap: 4px; }
+  .sub { font-size: 0.56rem; }
+  .row { grid-template-columns: 22px auto minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 6px 10px 12px; }
+  .pos { grid-row: 1 / span 2; font-size: 1.15rem; }
+  .row > :nth-child(2) { grid-row: 1 / span 2; }
+  .name { grid-column: 3; }
+  .name > span:first-child > span:first-child { font-size: 1.02rem; }
+  .shots { grid-column: 3; grid-row: 2; font-size: 0.72rem; }
+  .time { grid-column: 4; grid-row: 1 / span 2; font-size: 1.15rem; min-width: 0; white-space: nowrap; }
+  .lock { font-size: 0.8rem; letter-spacing: 0.04em; }
+  .tag { margin-left: 6px; font-size: 0.52rem; padding: 0 4px; }
+  .nowWho > span:last-child > span:first-child { font-size: 1.4rem; }
 }
