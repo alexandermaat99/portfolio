@@ -222,6 +222,8 @@ export default function RacingApp({ initial, initialTab = "live" }: { initial: R
         {!data ? (
           <div className={`${s.card} ${s.empty}`}>No laps published yet. Check back after the next race night.</div>
         ) : tab === "live" ? (
+          <>
+          {data.racenight && <RaceNightCard rn={data.racenight} drivers={data.drivers} live={snap.live} isLive={isLive} />}
           <LiveView
             snap={snap}
             isLive={isLive}
@@ -230,6 +232,7 @@ export default function RacingApp({ initial, initialTab = "live" }: { initial: R
             setBoardMode={setBoardMode}
             driverById={driverById}
           />
+          </>
         ) : tab === "records" ? (
           <RecordsView tracks={data.records} />
         ) : tab === "drivers" ? (
