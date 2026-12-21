@@ -11,8 +11,8 @@ import { Avatar, nick } from "./visuals";
 
 interface Option { key: string; label: string }
 interface Vote { driver_id: number; interest: string; tracks: string[]; other: string | null; at: number }
-interface PollData { poll: { id: string; question: string; interest: Option[]; tracks: Option[] }; votes: Vote[];
-  feedback?: { driver_id: number; feedback: string; at: number }[] } // feedback: only for the organiser
+interface PollData { poll: { id: string; question: string; interest: Option[]; tracks: Option[] }; votes: Vote[] }
+// Feedback is write-only here: it's never sent back to this page (the organiser reads it on /racing/admin).
 
 const tokensKey = (id: string) => `racingPoll:${id}`;
 const loadTokens = (id: string): Record<string, string> => {
@@ -77,7 +77,7 @@ export function NextCupPoll({ drivers }: { drivers: Driver[] }) {
       localStorage.setItem(tokensKey(poll.id), JSON.stringify(next));
       localStorage.setItem("racingMe", String(me));
       setTokens(next);
-      setData({ poll, votes: j.votes, feedback: j.feedback });
+      setData({ poll, votes: j.votes });
       setEditing(false);
       setFeedback("");
     } catch (e) {
@@ -161,18 +161,6 @@ export function NextCupPoll({ drivers }: { drivers: Driver[] }) {
           <span>You voted as <b>{nick(byId(me!))}</b>: <b>{label(poll.interest, myVote!.interest)}</b>
             {myVote!.tracks.length ? <> · {myVote!.tracks.map((k) => (k === "other" ? myVote!.other : label(poll.tracks, k))).join(", ")}</> : null}</span>
           <button type="button" className={p.cancel} onClick={startEdit}>Change</button>
-        </div>
-      )}
-
-      {data.feedback && data.feedback.length > 0 && (
-        <div className={p.inbox}>
-          <span className={p.label}>Feedback · only you see this ({data.feedback.length})</span>
-          {data.feedback.map((f) => (
-            <div key={f.driver_id} className={p.fb}>
-              <span className={p.fbWho}><Avatar driver={byId(f.driver_id)} size="xs" /><b>{nick(byId(f.driver_id))}</b></span>
-              <p>{f.feedback}</p>
-            </div>
-          ))}
         </div>
       )}
 

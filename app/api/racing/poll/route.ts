@@ -1,13 +1,13 @@
-// GET: the "another cup?" poll and everyone's votes (names are public; feedback only for the organiser). POST {driver_id, interest, tracks: [...], other,
+// GET: the "another cup?" poll and everyone's votes (names are public; feedback never leaves the server here, it shows on /racing/admin). POST {driver_id, interest, tracks: [...], other,
 // token?}: vote, or change your vote with the token you got the first time.
 import { isAdmin, sameOrigin } from "../../../racing/lib/admin-auth";
-import { loadFeedback, loadVotes, POLL, vote } from "../../../racing/lib/poll";
+import { loadVotes, POLL, vote } from "../../../racing/lib/poll";
 import { loadSnapshot } from "../../../racing/lib/store";
 
 export const dynamic = "force-dynamic";
 
-// Feedback only goes to the organiser (signed in on the admin page).
-const payload = async () => ({ votes: await loadVotes(), ...((await isAdmin()) ? { feedback: await loadFeedback() } : {}) });
+// Public: votes only. Feedback is private and is read on the admin page, never from this API.
+const payload = async () => ({ votes: await loadVotes() });
 
 export async function GET() {
   return Response.json({ poll: POLL, ...(await payload()) }, { headers: { "Cache-Control": "no-store" } });
