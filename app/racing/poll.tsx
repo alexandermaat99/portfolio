@@ -11,7 +11,8 @@ import { Avatar, nick } from "./visuals";
 
 interface Option { key: string; label: string }
 interface Vote { driver_id: number; interest: string; tracks: string[]; other: string | null; at: number }
-interface PollData { poll: { id: string; question: string; interest: Option[]; tracks: Option[] }; votes: Vote[] }
+interface PollData { poll: { id: string; question: string; interest: Option[]; tracks: Option[] }; votes: Vote[];
+  feedback?: { driver_id: number; feedback: string; at: number }[] } // feedback: only for the organiser
 
 const tokensKey = (id: string) => `racingPoll:${id}`;
 const loadTokens = (id: string): Record<string, string> => {
@@ -24,6 +25,7 @@ export function NextCupPoll({ drivers }: { drivers: Driver[] }) {
   const [interest, setInterest] = useState<string | null>(null);
   const [picks, setPicks] = useState<string[]>([]);
   const [other, setOther] = useState("");
+  const [feedback, setFeedback] = useState("");
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +69,7 @@ export function NextCupPoll({ drivers }: { drivers: Driver[] }) {
     try {
       const res = await fetch("/api/racing/poll", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ driver_id: me, interest, tracks: interest === "no" ? [] : picks, other, token: tokens[String(me)] ?? null }),
+        body: JSON.stringify({ driver_id: me, interest, tracks: interest === "no" ? [] : picks, other, feedback, token: tokens[String(me)] ?? null }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || "Couldn't save that");
@@ -75,8 +77,9 @@ export function NextCupPoll({ drivers }: { drivers: Driver[] }) {
       localStorage.setItem(tokensKey(poll.id), JSON.stringify(next));
       localStorage.setItem("racingMe", String(me));
       setTokens(next);
-      setData({ poll, votes: j.votes });
+      setData({ poll, votes: j.votes, feedback: j.feedback });
       setEditing(false);
+      setFeedback("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save that");
     } finally {
@@ -136,6 +139,14 @@ export function NextCupPoll({ drivers }: { drivers: Driver[] }) {
                   )}
                 </div>
               )}
+              {interest && (
+                <label className={p.field}>
+                  <span className={p.label}>Feedback on the last cup? Optional · only Alex sees it</span>
+                  <textarea className={p.feedback} value={feedback} maxLength={600} rows={3}
+                    placeholder={myVote ? "Leave empty to keep what you wrote before" : "What worked, what didn't, what you'd change…"}
+                    onChange={(e) => setFeedback(e.target.value)} />
+                </label>
+              )}
               <div className={p.actions}>
                 <button type="button" className={p.submit} disabled={busy || me == null || !interest || (interest !== "no" && (!picks.length || (picks.includes("other") && !other.trim())))}
                   onClick={submit}>{busy ? "Saving…" : myVote ? "Change my vote" : "Vote"}</button>
@@ -150,6 +161,18 @@ export function NextCupPoll({ drivers }: { drivers: Driver[] }) {
           <span>You voted as <b>{nick(byId(me!))}</b>: <b>{label(poll.interest, myVote!.interest)}</b>
             {myVote!.tracks.length ? <> · {myVote!.tracks.map((k) => (k === "other" ? myVote!.other : label(poll.tracks, k))).join(", ")}</> : null}</span>
           <button type="button" className={p.cancel} onClick={startEdit}>Change</button>
+        </div>
+      )}
+
+      {data.feedback && data.feedback.length > 0 && (
+        <div className={p.inbox}>
+          <span className={p.label}>Feedback · only you see this ({data.feedback.length})</span>
+          {data.feedback.map((f) => (
+            <div key={f.driver_id} className={p.fb}>
+              <span className={p.fbWho}><Avatar driver={byId(f.driver_id)} size="xs" /><b>{nick(byId(f.driver_id))}</b></span>
+              <p>{f.feedback}</p>
+            </div>
+          ))}
         </div>
       )}
 
