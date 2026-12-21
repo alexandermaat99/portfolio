@@ -9,6 +9,7 @@ import { LAP_GUSTS, startDotField, type DotField } from "./dots";
 import { CompeteView } from "./compete";
 import { RaceNightCard } from "./racenight";
 import { CompetitionReport, PastCompetitions } from "./history";
+import { NextCupPoll } from "./poll";
 import { StatsView } from "./stats";
 import { CarsView } from "./cars";
 import { ScheduleView } from "./schedule";
@@ -273,6 +274,7 @@ export default function RacingApp({ initial, initialTab = "live", initialCompId 
         ) : tab === "compete" ? (
           <>
             {data.racenight && <RaceNightCard rn={data.racenight} drivers={data.drivers} live={snap.live} isLive={isLive} />}
+            <NextCupPoll drivers={data.drivers} />
             <CompeteView comps={currentComps} drivers={data.drivers} now={snap.now} analysis={data.analysis} onSchedule={() => { setTab("schedule"); window.scrollTo(0, 0); }} />
           </>
         ) : (
