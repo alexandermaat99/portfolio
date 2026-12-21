@@ -38,7 +38,9 @@ export default async function RacingPage({ params }: Props) {
   if (segs.length === 1 && segs[0] === "live") redirect("/racing/tonight");
   if (segs.length === 1 && segs[0] === "nights") redirect("/racing/stats"); // Nights became Stats
   const named = segs.length ? parseTab(segs[0]) : null;
-  if (segs.length > 1 || (segs.length === 1 && !named)) notFound();
+  // /racing/compete/<id>: a past competition's results and stats
+  const compId = segs.length === 2 && named === "compete" && /^\d+$/.test(segs[1]) ? Number(segs[1]) : null;
+  if ((segs.length > 1 && compId == null) || segs.length > 2 || (segs.length === 1 && !named)) notFound();
   let initial: RacingSnapshot;
   try {
     initial = await loadSnapshot();
@@ -47,5 +49,5 @@ export default async function RacingPage({ params }: Props) {
   }
   // Plain /racing: the competition while one is on, else Tonight if racing tonight, else Records.
   const tab = named ?? (competitionActive(initial.data?.competitions, initial.now) ? "compete" : tonightOn(initial) ? "live" : "records");
-  return <RacingApp initial={initial} initialTab={tab} />;
+  return <RacingApp initial={initial} initialTab={tab} initialCompId={compId} />;
 }

@@ -159,6 +159,46 @@ export interface RaceNight {
     shots_used: number; shots: number | null }[];
 }
 
+// A finished competition's results and stats (SimStats compstats.py), from its tagged practice and hot laps.
+// "Timed" laps: no pit lane, no reset. Lap numbers count practice and hot laps together, in driving order.
+export interface CompDriverStats {
+  driver_id: number;
+  pos: number | null;
+  hot_best: number | null; // the result
+  car: string | null;
+  laps: number; // timed laps, practice + hot
+  practice_laps: number;
+  hot_laps: number;
+  clean_laps: number;
+  visits: number; // nights they came to practise
+  prior_laps: number; // laps on the sim (any track) before the competition
+  practice_best: number | null;
+  start: number | null; // best of the first 3 clean laps
+  best: number | null; // best clean lap, practice or hot
+  gain: number | null; // start - best
+  lap_of_best: number | null;
+  settled_at: number | null; // first lap within 0.5 s of their best
+  rate: number | null; // seconds found per lap until settled
+  pressure: number | null; // hot best - practice best (< 0: faster on the hot laps)
+  consistency: number | null; // spread (SD) of the last 10 clean laps near their best
+  trace: [number, number, 0 | 1, "p" | "h" | "w"][]; // lap number, time, clean, practice / hot / warm-up
+}
+
+export interface CompetitionStats {
+  competition_id: number;
+  drivers: CompDriverStats[];
+  awards: { key: string; label: string; driver_id: number; value: number; blurb: string }[];
+  taper: { drivers: number; curve: number[]; half_at: number | null; most_at: number | null };
+  practice: {
+    points: { driver_id: number; practice_laps: number; gap: number; gain: number | null }[];
+    r_result: number | null;
+    r_gain: number | null;
+    split: { median_laps: number; more_n: number; more_gap: number; less_n: number; less_gap: number } | null;
+  };
+  pressure: { faster: number; slower: number; avg: number | null };
+  totals: { laps: number; practice_laps: number; hot_laps: number; drivers: number };
+}
+
 export interface RacingData {
   updated_at: number;
   local_url: string | null; // the full app on the home network
@@ -166,6 +206,7 @@ export interface RacingData {
   driver_stats?: DriverProfile[];
   competitions?: Competition[];
   racenight?: RaceNight | null;
+  competition_stats?: Record<string, CompetitionStats>; // finished competitions, by id (SimStats compstats.py)
   analysis?: Record<string, TrackAnalysis>;
   cars?: CarStat[]; // per-car stats for the Cars tab
   recaps?: { stint: number; driver_id: number; session_id: number; track_id: number; track_config: string; created_at: number; text: string }[]; // AI session recaps // track key -> per-driver traces, sectors, history

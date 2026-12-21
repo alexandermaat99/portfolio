@@ -1,0 +1,77 @@
+/* Past competitions (history.tsx): the list on the Compete tab and a competition's report. */
+.pastList { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.pastCard { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 8px; padding: 14px;
+  border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 6px; background: var(--panel2); transition: border-color 0.15s, transform 0.15s; }
+.pastCard:hover:not(:disabled) { border-color: color-mix(in srgb, var(--c) 60%, var(--line)); transform: translateY(-1px); }
+.pastCard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pastCard:disabled { cursor: default; opacity: 0.7; }
+.pastMeta { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.pastName { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+.pastWinner { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.pastFoot { display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; flex-wrap: wrap; }
+.open { color: var(--accent); font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; }
+
+.report { min-width: 0; }
+.back { all: unset; cursor: pointer; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; display: inline-block; }
+.back:hover { color: var(--ink); }
+.head { margin: 4px 0 16px; }
+.kicker { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.title { margin: 4px 0 0; font-size: clamp(1.8rem, 4vw, 3rem); letter-spacing: -0.02em; line-height: 1.1; }
+.label { display: block; font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+
+.hero { display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  background: color-mix(in srgb, var(--c) 12%, var(--panel)); border-color: color-mix(in srgb, var(--c) 50%, var(--line)); }
+.heroText { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 4px; }
+.heroTime { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 0.8rem; }
+.heroTime > span:first-child { font-size: clamp(1.8rem, 5vw, 2.6rem); font-weight: 700; color: var(--ink); }
+
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column-reverse; gap: 2px; }
+.tileN { font-size: 1.6rem; font-weight: 700; }
+
+.awards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-bottom: 16px; }
+.award { margin-bottom: 0; display: flex; flex-direction: column; gap: 6px; border-top: 3px solid var(--c); }
+.awardWho { display: flex; align-items: center; gap: 8px; font-size: 1rem; }
+.awardVal { font-size: 1.2rem; font-weight: 700; }
+.awardBlurb { font-size: 0.74rem; color: var(--muted); }
+
+.posName { display: inline-flex; align-items: center; gap: 10px; }
+.pos { width: 1.6em; text-align: right; color: var(--muted); font-weight: 700; }
+.p1 { color: var(--accent); }
+.click { cursor: pointer; }
+tr.click:hover td { background: rgba(255, 255, 255, 0.03); }
+.faster { color: var(--pb); }
+.slower { color: var(--muted); }
+.scroll { overflow-x: auto; }
+.note { margin: 10px 0 0; font-size: 0.76rem; color: var(--muted); line-height: 1.5; }
+
+.trend { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.curve { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.markLine { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.6; }
+.markDot { fill: var(--accent); stroke: #121212; stroke-width: 2; }
+
+.bars { display: flex; flex-direction: column; gap: 4px; font-size: 0.84rem; }
+.barRow { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) 72px; gap: 12px; align-items: center; padding: 2px 0; }
+.barHeads { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.barName { display: inline-flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.barTrack { position: relative; height: 14px; }
+.bar { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; }
+.barFast { background: var(--pb); }
+.barSlow { background: color-mix(in srgb, var(--accent) 75%, transparent); }
+.barZero { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
+.barVal { text-align: right; color: var(--muted); font-size: 0.8rem; }
+
+.lapStats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.lapStats b { font-size: 1rem; }
+.lapDot { stroke: #121212; stroke-width: 1.5; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.dotP { fill: var(--muted); background: var(--muted); }
+.dotH { fill: var(--accent); background: var(--accent); }
+.dotX { fill: transparent; stroke: var(--muted); stroke-width: 1.5; background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.lineKey { width: 16px; height: 2px; background: var(--c); display: inline-block; }
+
+@media (max-width: 640px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lapStats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .heroTime { align-items: flex-start; }
+}

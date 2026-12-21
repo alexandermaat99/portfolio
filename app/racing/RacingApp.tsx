@@ -8,6 +8,7 @@ import s from "./racing.module.css";
 import { LAP_GUSTS, startDotField, type DotField } from "./dots";
 import { CompeteView } from "./compete";
 import { RaceNightCard } from "./racenight";
+import { CompetitionReport, PastCompetitions } from "./history";
 import { StatsView } from "./stats";
 import { CarsView } from "./cars";
 import { ScheduleView } from "./schedule";
@@ -55,12 +56,35 @@ const colorVar = (c: string | undefined) => ({ "--c": c ?? "var(--border)" }) as
 
 // -- component -----------------------------------------------------------------
 
-export default function RacingApp({ initial, initialTab = "live" }: { initial: RacingSnapshot; initialTab?: Tab }) {
+export default function RacingApp({ initial, initialTab = "live", initialCompId = null }: {
+  initial: RacingSnapshot; initialTab?: Tab; initialCompId?: number | null;
+}) {
   const [snap, setSnap] = useState(initial);
   // The open tab lives in the path (/racing/stats) and a cookie; the server reads them,
   // so the page arrives already on the right tab (no flash on refresh).
   const [tab, setTabState] = useState<Tab>(initialTab);
+  // A past competition's report (/racing/compete/<id>), opened from the Compete tab. Back goes back to the list.
+  const [compId, setCompId] = useState<number | null>(initialCompId);
+  const openComp = (id: number) => {
+    setCompId(id);
+    window.history.pushState({ compId: id }, "", `/racing/compete/${id}`);
+    window.scrollTo(0, 0);
+  };
+  const closeComp = () => {
+    if (window.history.state?.compId != null) window.history.back();
+    else { setCompId(null); window.history.replaceState(null, "", tabPath("compete")); }
+  };
+  useEffect(() => {
+    const onPop = () => {
+      const m = window.location.pathname.match(/^\/racing\/compete\/(\d+)$/);
+      setCompId(m ? Number(m[1]) : null);
+      if (m || window.location.pathname === "/racing/compete") setTabState("compete");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const setTab = (t: Tab) => {
+    setCompId(null);
     setTabState(t);
     document.cookie = `${TAB_COOKIE}=${t}; path=/racing; max-age=31536000; samesite=lax`;
     window.history.replaceState(window.history.state, "", tabPath(t));
@@ -129,6 +153,9 @@ export default function RacingApp({ initial, initialTab = "live" }: { initial: R
   // Competitions (shown in their own tab) and a pop-up when someone takes the lead.
   const comps = useMemo(() => data?.competitions ?? [], [data?.competitions]);
   const compOn = competitionActive(comps, snap.now);
+  // The big cards: what's on now (and a finished one for its first 3 days). Older ones live in Past competitions.
+  const currentComps = useMemo(() => comps.filter((c) => competitionActive([c], snap.now)), [comps, snap.now]);
+  const reportComp = compId != null ? comps.find((c) => c.id === compId) : undefined;
   const showTonight = tonightOn(snap) || tab === "live"; // a direct /racing/tonight link still works
   const homeTab: Tab = compOn ? "compete" : showTonight ? "live" : "records";
   const leaders = useRef<Record<number, number | null> | null>(null);
@@ -241,10 +268,13 @@ export default function RacingApp({ initial, initialTab = "live" }: { initial: R
           <CarsView />
         ) : tab === "schedule" ? (
           <ScheduleView drivers={data.drivers} comps={comps} />
+        ) : tab === "compete" && compId != null && reportComp && data.competition_stats?.[String(compId)] ? (
+          <CompetitionReport c={reportComp} data={data.competition_stats[String(compId)]} drivers={data.drivers} onBack={closeComp} />
         ) : tab === "compete" ? (
           <>
             {data.racenight && <RaceNightCard rn={data.racenight} drivers={data.drivers} live={snap.live} isLive={isLive} />}
-            <CompeteView comps={comps} drivers={data.drivers} now={snap.now} analysis={data.analysis} onSchedule={() => { setTab("schedule"); window.scrollTo(0, 0); }} />
+            <CompeteView comps={currentComps} drivers={data.drivers} now={snap.now} analysis={data.analysis} onSchedule={() => { setTab("schedule"); window.scrollTo(0, 0); }} />
+            <PastCompetitions comps={comps} stats={data.competition_stats} drivers={data.drivers} onOpen={openComp} />
           </>
         ) : (
           <StatsView data={data} comps={comps} now={snap.now} />
