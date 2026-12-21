@@ -208,11 +208,12 @@ function awardValue(a: CompetitionStats["awards"][number]) {
     case "improved": return `−${a.value.toFixed(3)}s`;
     case "learner": return `${a.value.toFixed(3)}s / lap`;
     case "clutch": return sec(a.value, true);
+    case "box": return fmtLap(a.value);
     case "steady": return `±${a.value.toFixed(3)}s`;
     default: return String(a.value);
   }
 }
-const AWARD_ICON: Record<string, string> = { winner: "🏆", improved: "📈", learner: "⚡", clutch: "🧊", steady: "🎯" };
+const AWARD_ICON: Record<string, string> = { winner: "🏆", improved: "📈", learner: "⚡", box: "🚀", clutch: "🧊", steady: "🎯" };
 
 function Awards({ data, byId }: { data: CompetitionStats; byId: (id: number) => Driver | undefined }) {
   if (!data.awards.length) return null;
