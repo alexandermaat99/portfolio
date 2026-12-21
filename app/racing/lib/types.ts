@@ -167,7 +167,8 @@ export interface CompDriverStats {
   hot_best: number | null; // the result
   car: string | null;
   laps: number; // timed laps, practice + hot
-  practice_laps: number;
+  practice_laps: number; // at the competition's track
+  all_practice: number; // every lap on the sim while the competition ran (any track), hot laps left out
   hot_laps: number;
   clean_laps: number;
   visits: number; // nights they came to practise
@@ -190,13 +191,13 @@ export interface CompetitionStats {
   awards: { key: string; label: string; driver_id: number; value: number; blurb: string }[];
   taper: { drivers: number; curve: number[]; half_at: number | null; most_at: number | null };
   practice: {
-    points: { driver_id: number; practice_laps: number; gap: number; gain: number | null }[];
+    points: { driver_id: number; practice_laps: number; gap: number; gain: number | null }[]; // practice_laps: any track
     r_result: number | null;
     r_gain: number | null;
     split: { median_laps: number; more_n: number; more_gap: number; less_n: number; less_gap: number } | null;
   };
   pressure: { faster: number; slower: number; avg: number | null };
-  totals: { laps: number; practice_laps: number; hot_laps: number; drivers: number };
+  totals: { laps: number; practice_laps: number; all_practice?: number; hot_laps: number; drivers: number };
 }
 
 export interface RacingData {
