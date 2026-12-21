@@ -3,7 +3,7 @@
 // Every change is queued for the sim PC (see lib/admin.ts) and shows here right away.
 
 import Link from "next/link";
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import s from "../racing.module.css";
 import a from "./admin.module.css";
 import { refOf, type CompFields, type OpInput, type ViewComp, type ViewDriver } from "../lib/admin";
@@ -43,7 +43,7 @@ async function call(path: string, body: unknown): Promise<AdminState> {
   return json as AdminState;
 }
 
-export default function AdminApp({ initial }: { initial: AdminState }) {
+export default function AdminApp({ initial, poll }: { initial: AdminState; poll?: ReactNode }) {
   const [st, setSt] = useState(initial);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -185,6 +185,8 @@ export default function AdminApp({ initial }: { initial: AdminState }) {
             )}
             <div style={{ height: 16 }} />
             <ScheduleAdmin />
+            <div style={{ height: 16 }} />
+            {poll}
           </section>
         </div>
       </main>
