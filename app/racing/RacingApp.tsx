@@ -63,22 +63,22 @@ export default function RacingApp({ initial, initialTab = "live", initialCompId 
   // The open tab lives in the path (/racing/stats) and a cookie; the server reads them,
   // so the page arrives already on the right tab (no flash on refresh).
   const [tab, setTabState] = useState<Tab>(initialTab);
-  // A past competition's report (/racing/compete/<id>), opened from the Compete tab. Back goes back to the list.
+  // A past competition's report (/racing/stats/<id>), opened from the top of the Stats tab. Back goes back to Stats.
   const [compId, setCompId] = useState<number | null>(initialCompId);
   const openComp = (id: number) => {
     setCompId(id);
-    window.history.pushState({ compId: id }, "", `/racing/compete/${id}`);
+    window.history.pushState({ compId: id }, "", `/racing/stats/${id}`);
     window.scrollTo(0, 0);
   };
   const closeComp = () => {
     if (window.history.state?.compId != null) window.history.back();
-    else { setCompId(null); window.history.replaceState(null, "", tabPath("compete")); }
+    else { setCompId(null); window.history.replaceState(null, "", tabPath("stats")); }
   };
   useEffect(() => {
     const onPop = () => {
-      const m = window.location.pathname.match(/^\/racing\/compete\/(\d+)$/);
+      const m = window.location.pathname.match(/^\/racing\/stats\/(\d+)$/);
       setCompId(m ? Number(m[1]) : null);
-      if (m || window.location.pathname === "/racing/compete") setTabState("compete");
+      if (m || window.location.pathname === "/racing/stats") setTabState("stats");
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -268,16 +268,18 @@ export default function RacingApp({ initial, initialTab = "live", initialCompId 
           <CarsView />
         ) : tab === "schedule" ? (
           <ScheduleView drivers={data.drivers} comps={comps} />
-        ) : tab === "compete" && compId != null && reportComp && data.competition_stats?.[String(compId)] ? (
+        ) : tab === "stats" && compId != null && reportComp && data.competition_stats?.[String(compId)] ? (
           <CompetitionReport c={reportComp} data={data.competition_stats[String(compId)]} drivers={data.drivers} onBack={closeComp} />
         ) : tab === "compete" ? (
           <>
             {data.racenight && <RaceNightCard rn={data.racenight} drivers={data.drivers} live={snap.live} isLive={isLive} />}
             <CompeteView comps={currentComps} drivers={data.drivers} now={snap.now} analysis={data.analysis} onSchedule={() => { setTab("schedule"); window.scrollTo(0, 0); }} />
-            <PastCompetitions comps={comps} stats={data.competition_stats} drivers={data.drivers} onOpen={openComp} />
           </>
         ) : (
-          <StatsView data={data} comps={comps} now={snap.now} />
+          <>
+            <PastCompetitions comps={comps} stats={data.competition_stats} drivers={data.drivers} onOpen={openComp} />
+            <StatsView data={data} comps={comps} now={snap.now} />
+          </>
         )}
 
         <p className={s.footer}>

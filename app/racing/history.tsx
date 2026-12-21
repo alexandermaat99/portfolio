@@ -1,6 +1,6 @@
 "use client";
 
-// Past competitions (Compete tab): a card per finished competition, and its report at /racing/compete/<id>: the
+// Past competitions (top of the Stats tab): a card per finished competition, and its report at /racing/stats/<id>: the
 // result, awards, and what the laps say about learning a track (how fast the time came, whether more practice
 // paid off, how the hot laps went against practice). Everything here is computed by SimStats (compstats.py) from
 // the competition's tagged practice and hot laps; this file only draws it.
@@ -83,7 +83,7 @@ export function CompetitionReport({ c, data, drivers, onBack }: {
 
   return (
     <div className={h.report}>
-      <button className={h.back} onClick={onBack}>‹ All competitions</button>
+      <button className={h.back} onClick={onBack}>‹ Stats</button>
       <header className={h.head}>
         <div className={h.kicker}>{c.track_name}{c.track_config ? ` · ${c.track_config}` : ""} · {fmtDate(c.practice_start ?? c.attack_start)} – {fmtDate(c.attack_end)}</div>
         <h1 className={h.title}>{c.name}</h1>
@@ -108,7 +108,7 @@ export function CompetitionReport({ c, data, drivers, onBack }: {
 
       <div className={h.tiles}>
         <Tile n={data.totals.drivers} label="drivers" />
-        <Tile n={data.totals.practice_laps} label="practice laps" />
+        <Tile n={data.totals.all_practice ?? data.totals.practice_laps} label="practice laps · any track" />
         <Tile n={data.totals.hot_laps} label="hot laps" />
         <Tile n={c.attack_laps ? `${c.attack_laps}` : "—"} label="shots each" />
       </div>
@@ -119,7 +119,10 @@ export function CompetitionReport({ c, data, drivers, onBack }: {
         <h2 className={s.cardTitle}><span>Final results</span><span className={s.small}>tap a driver for their laps</span></h2>
         <table className={`${st.table} ${s.num}`}>
           <thead>
-            <tr><th>Driver</th><th>Hot lap</th><th>Gap</th><th className={s.hideSm}>Car</th><th>Practice</th><th title="Hot lap vs their practice best">vs practice</th></tr>
+            <tr><th>Driver</th><th>Hot lap</th><th>Gap</th><th className={s.hideSm}>Car</th>
+              <th title="Every lap on the sim while the competition ran, any track">Practice</th>
+              <th className={s.hideSm} title={`Practice laps at ${c.track_name}`}>Here</th>
+              <th title="Hot lap vs their practice best">vs practice</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => {
@@ -134,7 +137,8 @@ export function CompetitionReport({ c, data, drivers, onBack }: {
                   <td className={st.strong}>{r.hot_best != null ? fmtLap(r.hot_best) : <span className={s.muted}>DNF</span>}</td>
                   <td className={s.muted}>{gap == null ? "" : gap === 0 ? "—" : `+${gap.toFixed(3)}`}</td>
                   <td className={`${s.hideSm} ${s.muted}`}>{r.car ? <CarLabel car={r.car} /> : ""}</td>
-                  <td className={s.muted}>{r.practice_laps || "—"}</td>
+                  <td className={s.muted}>{r.all_practice || "—"}</td>
+                  <td className={`${s.hideSm} ${s.muted}`}>{r.practice_laps || "—"}</td>
                   <td className={r.pressure == null ? s.muted : r.pressure < 0 ? h.faster : h.slower}>{sec(r.pressure, true)}</td>
                 </tr>
               );
@@ -203,13 +207,12 @@ function awardValue(a: CompetitionStats["awards"][number]) {
     case "winner": return fmtLap(a.value);
     case "improved": return `−${a.value.toFixed(3)}s`;
     case "learner": return `${a.value.toFixed(3)}s / lap`;
-    case "grinder": return `${a.value} laps`;
     case "clutch": return sec(a.value, true);
     case "steady": return `±${a.value.toFixed(3)}s`;
     default: return String(a.value);
   }
 }
-const AWARD_ICON: Record<string, string> = { winner: "🏆", improved: "📈", learner: "⚡", grinder: "🔁", clutch: "🧊", steady: "🎯" };
+const AWARD_ICON: Record<string, string> = { winner: "🏆", improved: "📈", learner: "⚡", clutch: "🧊", steady: "🎯" };
 
 function Awards({ data, byId }: { data: CompetitionStats; byId: (id: number) => Driver | undefined }) {
   if (!data.awards.length) return null;
@@ -248,7 +251,7 @@ function PracticePayoff({ c, data, byId, onPick }: {
       </section>
     );
   const W = 560, H = 280, L = 44, R = 14, T = 14, B = 30;
-  const xMax = Math.max(c.practice_laps ?? 0, ...pts.map((q) => q.practice_laps)) + 1;
+  const xMax = Math.max(10, ...pts.map((q) => q.practice_laps)) + 1;
   const yMax = Math.max(1, ...pts.map((q) => q.gap)) * 1.08;
   const x = (v: number) => L + ((W - L - R) * v) / xMax;
   const y = (v: number) => T + ((H - T - B) * v) / yMax; // 0 (the winner) at the top: up is better
@@ -267,7 +270,7 @@ function PracticePayoff({ c, data, byId, onPick }: {
       <h2 className={s.cardTitle}><span>Did practice pay off?</span><span className={s.small}>{pts.length} finishers</span></h2>
       <p className={st.headline}>
         {p.r_result == null ? "Not enough to say." : <>
-          {p.split ? <>Drivers who did more than {p.split.median_laps} practice laps finished <b className={s.num}>{p.split.more_gap.toFixed(2)}s</b> behind the winner on average; the rest <b className={s.num}>{p.split.less_gap.toFixed(2)}s</b>. </> : null}
+          {p.split ? <>Drivers who did more than {p.split.median_laps} practice laps (any track) finished <b className={s.num}>{p.split.more_gap.toFixed(2)}s</b> behind the winner on average; the rest <b className={s.num}>{p.split.less_gap.toFixed(2)}s</b>. </> : null}
           That&apos;s {strength(p.r_result)}{Math.abs(p.r_result) >= 0.2 ? (p.r_result < 0 ? ": more practice, closer to the front." : ", and the wrong way round: more practice didn't mean faster.") : "."}
         </>}
       </p>
@@ -281,7 +284,7 @@ function PracticePayoff({ c, data, byId, onPick }: {
             </g>
           ))}
           {xTicks.map((v) => <text key={v} x={x(v)} y={H - 12} className={st.axis} textAnchor="middle">{v}</text>)}
-          <text x={W - R} y={H - 1} className={st.axisLabel} textAnchor="end">practice laps →</text>
+          <text x={W - R} y={H - 1} className={st.axisLabel} textAnchor="end">practice laps, any track →</text>
           <line x1={x(0)} x2={x(xMax - 1)} y1={y(line(0))} y2={y(line(xMax - 1))} className={h.trend} />
           {pts.map((q) => {
             const d = byId(q.driver_id);
@@ -296,15 +299,15 @@ function PracticePayoff({ c, data, byId, onPick }: {
         <figcaption className={`${st.mapCaption} ${s.num}`}>
           {hv ? (
             <span className={st.who}><i className={st.swatch} style={{ "--c": hd?.color } as CSSProperties} />
-              <b>{nick(hd)}</b>&nbsp;<span className={s.muted}>{hv.practice_laps} practice laps · {hv.gap === 0 ? "won" : `+${hv.gap.toFixed(3)}s behind the winner`}</span></span>
+              <b>{nick(hd)}</b>&nbsp;<span className={s.muted}>{hv.practice_laps} practice laps (any track) · {hv.gap === 0 ? "won" : `+${hv.gap.toFixed(3)}s behind the winner`}</span></span>
           ) : (
-            <span className={s.muted}>One dot per driver · higher is closer to the winner · dashed: the trend{p.r_result != null ? ` (r = ${p.r_result.toFixed(2)})` : ""}</span>
+            <span className={s.muted}>One dot per driver · practice counts every track while the competition ran · higher is closer to the winner · dashed: the trend{p.r_result != null ? ` (r = ${p.r_result.toFixed(2)})` : ""}</span>
           )}
         </figcaption>
       </figure>
       {p.r_gain != null && (
         <p className={h.note}>
-          Practice laps against time found (start to best): {strength(p.r_gain)} (r = {p.r_gain.toFixed(2)}){Math.abs(p.r_gain) >= 0.2 && p.r_gain > 0 ? ": the more they drove, the more they improved" : ""}.
+          Practice laps (any track) against time found at {c.track_name} (start to best): {strength(p.r_gain)} (r = {p.r_gain.toFixed(2)}){Math.abs(p.r_gain) >= 0.2 && p.r_gain > 0 ? ": the more they drove, the more they improved" : ""}.
           One competition and {pts.length} drivers: a hint, not proof.
         </p>
       )}

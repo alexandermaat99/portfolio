@@ -38,8 +38,9 @@ export default async function RacingPage({ params }: Props) {
   if (segs.length === 1 && segs[0] === "live") redirect("/racing/tonight");
   if (segs.length === 1 && segs[0] === "nights") redirect("/racing/stats"); // Nights became Stats
   const named = segs.length ? parseTab(segs[0]) : null;
-  // /racing/compete/<id>: a past competition's results and stats
-  const compId = segs.length === 2 && named === "compete" && /^\d+$/.test(segs[1]) ? Number(segs[1]) : null;
+  // /racing/stats/<id>: a past competition's results and stats (first published at /racing/compete/<id>)
+  if (segs.length === 2 && named === "compete" && /^\d+$/.test(segs[1])) redirect(`/racing/stats/${segs[1]}`);
+  const compId = segs.length === 2 && named === "stats" && /^\d+$/.test(segs[1]) ? Number(segs[1]) : null;
   if ((segs.length > 1 && compId == null) || segs.length > 2 || (segs.length === 1 && !named)) notFound();
   let initial: RacingSnapshot;
   try {
